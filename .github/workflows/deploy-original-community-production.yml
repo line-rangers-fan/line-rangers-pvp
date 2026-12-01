@@ -33,20 +33,8 @@ jobs:
         working-directory: community
         run: node --test tests/*.test.mjs
 
-      - name: Check Worker configuration
-        id: config
-        run: |
-          set -euo pipefail
-          if grep -q 'REPLACE_WITH_D1_DATABASE_ID' community/worker/wrangler.toml; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Worker D1 database_id is not yet configured in community/worker/wrangler.toml; skipping Cloudflare deploy."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Resolve Cloudflare account ID
         id: cloudflare
-        if: steps.config.outputs.configured == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
         run: |
@@ -59,8 +47,36 @@ jobs:
           account_id="$(printf '%s' "$response" | jq -er '.result | if length >= 1 then .[0].id else error("No Cloudflare account found") end')"
           echo "account_id=$account_id" >> "$GITHUB_OUTPUT"
 
+      - name: Provision or resolve D1 and R2 for v2 Worker
+        id: infra
+        working-directory: community
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare.outputs.account_id }}
+        run: |
+          set -euo pipefail
+          db_name="line-rangers-pvp-community-db"
+          bucket_name="line-rangers-pvp-community-media"
+          db_id="$(npx --yes wrangler@4 d1 list --json | jq -r --arg name "$db_name" '[.[] | select(.name == $name) | (.uuid // .database_id // .id)][0] // empty')"
+          if [ -z "$db_id" ]; then
+            npx --yes wrangler@4 d1 create "$db_name"
+            db_id="$(npx --yes wrangler@4 d1 list --json | jq -r --arg name "$db_name" '[.[] | select(.name == $name) | (.uuid // .database_id // .id)][0] // empty')"
+          fi
+          if [ -z "$db_id" ]; then
+            echo "Failed to resolve D1 database ID for $db_name"
+            exit 1
+          fi
+          if ! npx --yes wrangler@4 r2 bucket info "$bucket_name" --json >/dev/null 2>&1; then
+            npx --yes wrangler@4 r2 bucket create "$bucket_name"
+          fi
+          node -e '
+            const fs = require("fs");
+            const p = "worker/wrangler.toml";
+            fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace("REPLACE_WITH_D1_DATABASE_ID", process.argv[1]));
+          ' "$db_id"
+          echo "db_id=$db_id" >> "$GITHUB_OUTPUT"
+
       - name: Generate seed SQL and apply D1 migrations
-        if: steps.config.outputs.configured == 'true'
         working-directory: community
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
@@ -68,14 +84,27 @@ jobs:
         run: |
           set -euo pipefail
           node worker/scripts/prepare_seed_sql.mjs
-          npx --yes wrangler@4 d1 migrations apply line-rangers-pvp-community-db --remote --config worker/wrangler.toml
+          npx --yes wrangler@4 d1 migrations apply line-rangers-pvp-community-db --remote -y --config worker/wrangler.toml
 
-      - name: Deploy Cloudflare Worker
-        if: steps.config.outputs.configured == 'true'
+      - name: Sync Worker secrets and deploy Cloudflare Worker
         working-directory: community
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare.outputs.account_id }}
+          COOKIE_SECRET: ${{ secrets.COMMUNITY_V2_COOKIE_SECRET }}
+          OWNER_TOKEN: ${{ secrets.COMMUNITY_V2_OWNER_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 deploy --config worker/wrangler.toml
+          if [ -z "$COOKIE_SECRET" ] || [ -z "$OWNER_TOKEN" ]; then
+            echo "COMMUNITY_V2_COOKIE_SECRET and COMMUNITY_V2_OWNER_ACCESS_TOKEN secrets are required."
+            exit 1
+          fi
+          deploy_out="$(npx --yes wrangler@4 deploy --config worker/wrangler.toml)"
+          printf '%s\n' "$deploy_out"
+          worker_url="$(printf '%s\n' "$deploy_out" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1 || true)"
+          printf '%s' "$COOKIE_SECRET" | npx --yes wrangler@4 secret put BOARD_ANON_COOKIE_SECRET --config worker/wrangler.toml
+          printf '%s' "$OWNER_TOKEN" | npx --yes wrangler@4 secret put BOARD_OWNER_ACCESS_TOKEN --config worker/wrangler.toml
+          if [ -n "$worker_url" ]; then
+            echo "Deployed Worker URL: $worker_url"
+            curl --fail --silent --show-error --retry 6 --retry-delay 2 --max-time 20 "$worker_url/api/activity?public=1" | jq -e '.month and (.topics | length) >= 1' >/dev/null
+          fi

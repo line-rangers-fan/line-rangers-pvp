@@ -390,6 +390,18 @@ export async function handleApiRequest(request, ctx) {
           });
         }
       }
+      if (post.media_key) {
+        const seedMatch = /^seed:(seed-media\/[A-Za-z0-9._-]+)$/.exec(String(post.media_key));
+        if (seedMatch) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              ...cors,
+              Location: `https://line-rangers-fan.github.io/line-rangers-pvp/boards/${seedMatch[1]}`,
+            },
+          });
+        }
+      }
       if (post.media_remote_url && /^https:\/\/[a-z0-9.-]+\/api\/media\?/i.test(post.media_remote_url)) {
         return new Response(null, {
           status: 302,

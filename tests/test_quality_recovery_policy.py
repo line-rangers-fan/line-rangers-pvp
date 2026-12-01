@@ -101,10 +101,10 @@ def test_pages_and_worker_publish_the_same_verified_nonzero_snapshot_contract():
     assert 'diagnostics["detail_team_mismatch_players"] += 1' in policy
     assert 'if not is_partial and any(diagnostics.get(key) for key in failure_keys)' in policy
 
-    assert "REPLACE_WITH_D1_DATABASE_ID" in deploy_worker
-    assert "wrangler@4 deploy --config worker/wrangler.toml" in deploy_worker
-    assert "wrangler d1 create" not in deploy_worker
-    assert "wrangler r2 bucket create" not in deploy_worker
+    assert "line-rangers-pvp-community-db" in deploy_worker
+    assert "line-rangers-pvp-community-media" in deploy_worker
+    assert "line-rangers-pvp-production-db" not in deploy_worker
+    assert "COMMUNITY_V2_OWNER_ACCESS_TOKEN" in deploy_worker
 
 
 def test_production_visual_audit_accepts_the_same_nonzero_partial_contract():
