@@ -4,7 +4,10 @@ import {
   getApiBase,
   loadStaticBundle,
   mediaUrlForPost,
+  readCachedBoardSnapshot,
   saveOwnerToken,
+  saveViewerToken,
+  writeCachedBoardSnapshot,
 } from "./api.js";
 import { errorText, LANGUAGE_LABELS, LANGUAGES, localizedCharName, OWNER_DISPLAY_NAME, t } from "./i18n.js";
 
@@ -201,11 +204,39 @@ async function fetchRangerSkills(unitCode) {
   }
 }
 
+let activeLoadSeq = 0;
+
 async function loadBoard() {
-  state.loading = true;
+  const reqSeq = ++activeLoadSeq;
   state.error = "";
   state.newPostsCount = 0;
-  render();
+
+  const cached = !state.data ? readCachedBoardSnapshot(state.month, state.board) : null;
+  if (cached) {
+    state.data = cached;
+    state.loading = false;
+    const cachedMeta = cached.boards?.find((b) => b.id === cached.board);
+    if (cachedMeta) void fetchRangerSkills(cachedMeta.character);
+    render();
+  } else if (!state.data) {
+    state.loading = true;
+    render();
+    void buildStaticBoardState({
+      month: state.month,
+      board: state.board,
+      sort: state.sort,
+      includeArchive: false,
+    })
+      .then((preview) => {
+        if (reqSeq !== activeLoadSeq || state.data) return;
+        state.data = { ...preview, staticReadOnly: false, loadingPosts: true };
+        state.loading = false;
+        const pMeta = preview.boards?.find((b) => b.id === preview.board);
+        if (pMeta) void fetchRangerSkills(pMeta.character);
+        render();
+      })
+      .catch(() => {});
+  }
 
   try {
     const base = await getApiBase();
@@ -228,10 +259,15 @@ async function loadBoard() {
       }
       payload = await res.json();
     }
+    if (reqSeq !== activeLoadSeq) return;
+    if (payload.viewerToken) saveViewerToken(payload.viewerToken);
 
     state.data = payload;
     state.month = payload.month;
     state.board = payload.board;
+    if (base !== null) {
+      writeCachedBoardSnapshot(state.month, state.board, payload);
+    }
     updateUrl();
     loadDraftForContext();
 
@@ -240,7 +276,7 @@ async function loadBoard() {
       void fetchRangerSkills(activeMeta.character);
     }
 
-    if (base !== null && payload.board && payload.viewUntil !== undefined) {
+    if (base !== null && payload.board && payload.viewUntil !== undefined && payload.stats?.latestCreated > (payload.previousSeen || 0)) {
       void apiFetch("/api/board", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

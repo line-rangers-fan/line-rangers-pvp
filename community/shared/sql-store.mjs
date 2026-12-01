@@ -95,6 +95,10 @@ export function createSqlStore(driver) {
       );
     },
 
+    async getUserById(userId) {
+      return await driver.one("SELECT * FROM users WHERE id = ?", [userId]);
+    },
+
     async ensureUser(userId, overrideName = null, overrideRole = null) {
       const now = Date.now();
       let row = await driver.one("SELECT * FROM users WHERE id = ?", [userId]);
@@ -199,23 +203,25 @@ export function createSqlStore(driver) {
       if (!boards.length) return { videos: 0, comments: 0, unread: 0, featured: null };
       const placeholders = boards.map(() => "?").join(",");
       const ids = boards.map((b) => b.id);
-      const counts = await driver.one(
-        `SELECT
-          COUNT(CASE WHEN parent_id IS NULL AND (video_youtube IS NOT NULL OR media_type LIKE 'video/%') THEN 1 END) AS videos,
-          COUNT(*) AS comments,
-          COUNT(CASE WHEN created_at > ? AND user_id != ? THEN 1 END) AS unread
-         FROM posts
-         WHERE board_id IN (${placeholders}) AND deleted = 0 AND hidden = 0`,
-        [seenUntil, viewerId, ...ids],
-      );
-      const featured = await driver.one(
-        `SELECT p.id, p.board_id, p.author_name, p.body, p.likes_count, p.helpful_count, p.created_at
-         FROM posts p
-         WHERE p.board_id IN (${placeholders}) AND p.parent_id IS NULL AND p.deleted = 0 AND p.hidden = 0 AND LENGTH(TRIM(p.body)) > 0
-         ORDER BY (p.likes_count * 2 + p.helpful_count * 3) DESC, p.created_at DESC
-         LIMIT 1`,
-        ids,
-      );
+      const [counts, featured] = await Promise.all([
+        driver.one(
+          `SELECT
+            COUNT(CASE WHEN parent_id IS NULL AND (video_youtube IS NOT NULL OR media_type LIKE 'video/%') THEN 1 END) AS videos,
+            COUNT(*) AS comments,
+            COUNT(CASE WHEN created_at > ? AND user_id != ? THEN 1 END) AS unread
+           FROM posts
+           WHERE board_id IN (${placeholders}) AND deleted = 0 AND hidden = 0`,
+          [seenUntil, viewerId, ...ids],
+        ),
+        driver.one(
+          `SELECT p.id, p.board_id, p.author_name, p.body, p.likes_count, p.helpful_count, p.created_at
+           FROM posts p
+           WHERE p.board_id IN (${placeholders}) AND p.parent_id IS NULL AND p.deleted = 0 AND p.hidden = 0 AND LENGTH(TRIM(p.body)) > 0
+           ORDER BY (p.likes_count * 2 + p.helpful_count * 3) DESC, p.created_at DESC
+           LIMIT 1`,
+          ids,
+        ),
+      ]);
       return {
         videos: Number(counts?.videos || 0),
         comments: Number(counts?.comments || 0),
@@ -235,22 +241,24 @@ export function createSqlStore(driver) {
     },
 
     async getBoardStats(boardId, _month, seenUntil, dayStartMs) {
-      const counts = await driver.one(
-        `SELECT
-          COUNT(CASE WHEN parent_id IS NULL AND (video_youtube IS NOT NULL OR media_type LIKE 'video/%') THEN 1 END) AS videos,
-          COUNT(*) AS comments,
-          COUNT(CASE WHEN created_at >= ? THEN 1 END) AS todayComments,
-          COUNT(CASE WHEN created_at > ? THEN 1 END) AS unread
-         FROM posts
-         WHERE board_id = ? AND deleted = 0 AND hidden = 0`,
-        [dayStartMs, seenUntil, boardId],
-      );
-      const latest = await driver.one(
-        `SELECT id, created_at FROM posts
-         WHERE board_id = ? AND parent_id IS NULL AND deleted = 0 AND hidden = 0
-         ORDER BY created_at DESC, id DESC LIMIT 1`,
-        [boardId],
-      );
+      const [counts, latest] = await Promise.all([
+        driver.one(
+          `SELECT
+            COUNT(CASE WHEN parent_id IS NULL AND (video_youtube IS NOT NULL OR media_type LIKE 'video/%') THEN 1 END) AS videos,
+            COUNT(*) AS comments,
+            COUNT(CASE WHEN created_at >= ? THEN 1 END) AS todayComments,
+            COUNT(CASE WHEN created_at > ? THEN 1 END) AS unread
+           FROM posts
+           WHERE board_id = ? AND deleted = 0 AND hidden = 0`,
+          [dayStartMs, seenUntil, boardId],
+        ),
+        driver.one(
+          `SELECT id, created_at FROM posts
+           WHERE board_id = ? AND parent_id IS NULL AND deleted = 0 AND hidden = 0
+           ORDER BY created_at DESC, id DESC LIMIT 1`,
+          [boardId],
+        ),
+      ]);
       return {
         videos: Number(counts?.videos || 0),
         comments: Number(counts?.comments || 0),
@@ -262,11 +270,12 @@ export function createSqlStore(driver) {
     },
 
     async getPollSummary(boardId) {
-      const seeds = await driver.all("SELECT poll_key, choice, base_count FROM poll_seed_counts WHERE board_id = ?", [boardId]);
-      const votes = await driver.all(
-        "SELECT poll_key, choice, COUNT(*) AS cnt FROM poll_votes WHERE board_id = ? GROUP BY poll_key, choice",
-        [boardId],
-      );
+      const [seeds, votes] = await Promise.all([
+        driver.all("SELECT poll_key, choice, base_count FROM poll_seed_counts WHERE board_id = ?", [boardId]),
+        driver.all("SELECT poll_key, choice, COUNT(*) AS cnt FROM poll_votes WHERE board_id = ? GROUP BY poll_key, choice", [
+          boardId,
+        ]),
+      ]);
       const map = new Map();
       for (const s of seeds) {
         map.set(`${s.poll_key}:${s.choice}`, { poll: s.poll_key, choice: s.choice, count: Number(s.base_count || 0) });

@@ -3,18 +3,29 @@ import { handleApiRequest } from "../shared/handler.mjs";
 import { createD1Store, createR2MediaStore } from "./d1-store.mjs";
 
 const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+const PUBLIC_CACHE_TTL_MS = 20 * 1000;
 
-async function maybeRefreshRegistry(store, env, ctx) {
-  try {
-    const marker = await store.getMetadataCache("registry:lastSyncAt");
-    const lastTs = Number(marker?.ts || 0);
-    if (Date.now() - lastTs < SYNC_INTERVAL_MS) return;
-    await store.setMetadataCache("registry:lastSyncAt", { ts: Date.now() });
-    const run = refreshRegistryFromGitHubPages(store, env.GITHUB_PAGES_DATA_URL || undefined).catch(() => {});
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(run);
-    else await run;
-  } catch {
-    // Ignore transient sync failures so reads never block
+let lastSyncCheckMs = 0;
+let publicActivityCache = null;
+
+function scheduleBackgroundSync(store, env, ctx) {
+  const now = Date.now();
+  if (now - lastSyncCheckMs < SYNC_INTERVAL_MS) return;
+  lastSyncCheckMs = now;
+  const run = (async () => {
+    try {
+      const marker = await store.getMetadataCache("registry:lastSyncAt");
+      const lastTs = Number(marker?.ts || 0);
+      if (Date.now() - lastTs < SYNC_INTERVAL_MS) return;
+      await store.setMetadataCache("registry:lastSyncAt", { ts: Date.now() });
+      await refreshRegistryFromGitHubPages(store, env.GITHUB_PAGES_DATA_URL || undefined);
+      publicActivityCache = null;
+    } catch {
+      // Ignore transient sync errors so reads stay fast
+    }
+  })();
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(run);
   }
 }
 
@@ -26,15 +37,45 @@ export default {
     }
     const store = createD1Store(env.DB);
     const media = createR2MediaStore(env.BUCKET);
+
     if (request.method === "GET" && (url.pathname === "/api/activity" || url.pathname === "/api/board" || url.pathname === "/api/community-topics")) {
-      await maybeRefreshRegistry(store, env, ctx);
+      scheduleBackgroundSync(store, env, ctx);
     }
-    return await handleApiRequest(request, {
+
+    if (request.method === "POST" || request.method === "PUT") {
+      publicActivityCache = null;
+    }
+
+    const isPublicActivity =
+      request.method === "GET" &&
+      url.pathname === "/api/activity" &&
+      url.searchParams.get("public") === "1" &&
+      !request.headers.get("x-lr-viewer") &&
+      !request.headers.get("x-lr-owner");
+
+    if (isPublicActivity && publicActivityCache && Date.now() - publicActivityCache.ts < PUBLIC_CACHE_TTL_MS) {
+      const headers = new Headers(publicActivityCache.headers);
+      const origin = request.headers.get("origin");
+      if (origin === "https://line-rangers-fan.github.io" || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin || "")) {
+        headers.set("Access-Control-Allow-Origin", origin);
+      }
+      return new Response(publicActivityCache.body, { status: 200, headers });
+    }
+
+    const res = await handleApiRequest(request, {
       store,
       media,
       env,
       staticData: {},
       fetchRangerLive,
     });
+
+    if (isPublicActivity && res.status === 200) {
+      const bodyText = await res.clone().text();
+      const headers = new Headers(res.headers);
+      headers.set("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
+      publicActivityCache = { ts: Date.now(), body: bodyText, headers };
+    }
+    return res;
   },
 };

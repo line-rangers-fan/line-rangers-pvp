@@ -246,7 +246,7 @@ export async function handleApiRequest(request, ctx) {
   const ownerName = String(env.BOARD_OWNER_NAME || "LINEレンジャーは神ゲー");
   const cookies = parseCookies(request.headers.get("cookie"));
 
-  async function resolveSession() {
+  async function resolveSession({ readOnly = false } = {}) {
     const headerViewer = request.headers.get("x-lr-viewer");
     const queryViewer = url.searchParams.get("viewer");
     const cookieViewer = cookies.lr_viewer;
@@ -255,6 +255,7 @@ export async function handleApiRequest(request, ctx) {
       (await verifyViewerToken(secret, queryViewer)) ||
       (await verifyViewerToken(secret, cookieViewer));
     let freshToken = null;
+    let hasToken = Boolean(verified);
     if (!verified) {
       const uid = crypto.randomUUID();
       freshToken = await issueViewerToken(secret, uid);
@@ -265,11 +266,35 @@ export async function handleApiRequest(request, ctx) {
     const isOwner =
       (await verifyOwnerToken(secret, headerOwner)) ||
       (await verifyOwnerToken(secret, cookieOwner));
+    if (readOnly) {
+      const existingRow = hasToken && store.getUserById ? await store.getUserById(verified.userId) : null;
+      const userRow = existingRow
+        ? {
+            ...existingRow,
+            role: isOwner ? "owner" : existingRow.role,
+            name: isOwner ? ownerName : existingRow.name,
+            display_name_set: isOwner ? 1 : existingRow.display_name_set,
+          }
+        : {
+            id: verified.userId,
+            name: isOwner ? ownerName : `ゲスト-${verified.userId.slice(0, 4)}`,
+            display_name_set: isOwner ? 1 : 0,
+            role: isOwner ? "owner" : "user",
+            badges_json: "[]",
+          };
+      return {
+        user: userRow,
+        isOwner,
+        freshToken,
+        hasStoredUser: Boolean(existingRow),
+      };
+    }
     const userRow = await store.ensureUser(verified.userId, isOwner ? ownerName : null, isOwner ? "owner" : null);
     return {
       user: userRow,
       isOwner,
       freshToken,
+      hasStoredUser: true,
     };
   }
 
@@ -326,11 +351,14 @@ export async function handleApiRequest(request, ctx) {
     }
 
     if (path === "/api/activity" && request.method === "GET") {
-      const session = await resolveSession();
       const nowMonth = currentJstMonth();
-      const availableMonths = await store.listAvailableMonths(nowMonth);
+      const [session, availableMonths, initialBoards] = await Promise.all([
+        resolveSession({ readOnly: true }),
+        store.listAvailableMonths(nowMonth),
+        store.listBoardsByMonth(nowMonth),
+      ]);
       let activeMonth = nowMonth;
-      let boards = await store.listBoardsByMonth(activeMonth);
+      let boards = initialBoards;
       let isFallbackMonth = false;
       if (!boards.length) {
         for (const candidate of availableMonths) {
@@ -344,14 +372,16 @@ export async function handleApiRequest(request, ctx) {
         }
       }
       const primaryBoard = boards[0] || null;
-      const seenUntil = primaryBoard ? await store.getSeen(session.user.id, activeMonth) : 0;
-      const summary = boards.length
-        ? await store.getMonthSummary(activeMonth, seenUntil, session.user.id)
-        : { videos: 0, comments: 0, unread: 0, featured: null };
+      const [seenUntil, summary] = await Promise.all([
+        primaryBoard && session.hasStoredUser ? store.getSeen(session.user.id, activeMonth) : 0,
+        boards.length
+          ? store.getMonthSummary(activeMonth, 0, session.user.id)
+          : { videos: 0, comments: 0, unread: 0, featured: null },
+      ]);
       const token = session.freshToken || (await issueViewerToken(secret, session.user.id));
       return jsonResponse(
         {
-          unread: summary.unread,
+          unread: seenUntil > 0 ? Math.min(summary.unread, summary.comments) : summary.unread,
           videos: summary.videos,
           comments: summary.comments,
           featured: summary.featured,
@@ -434,7 +464,15 @@ export async function handleApiRequest(request, ctx) {
     }
 
     if (path === "/api/board" && request.method === "GET") {
-      const session = await resolveSession();
+      const nowMonth = currentJstMonth();
+      const monthParam = String(url.searchParams.get("month") || "").trim();
+      const month = MONTH_RE.test(monthParam) ? monthParam : nowMonth;
+      const [session, availableMonths, boards, flags] = await Promise.all([
+        resolveSession({ readOnly: true }),
+        store.listAvailableMonths(nowMonth),
+        store.listBoardsByMonth(month),
+        store.getFlags(FLAGS_DEFAULT),
+      ]);
       const role = session.user.role || "user";
       const isMod = role === "owner" || role === "moderator";
 
@@ -455,11 +493,6 @@ export async function handleApiRequest(request, ctx) {
         );
       }
 
-      const nowMonth = currentJstMonth();
-      const monthParam = String(url.searchParams.get("month") || "").trim();
-      const month = MONTH_RE.test(monthParam) ? monthParam : nowMonth;
-      const availableMonths = await store.listAvailableMonths(nowMonth);
-      const boards = await store.listBoardsByMonth(month);
       const requestedBoard = String(url.searchParams.get("board") || "").trim();
       const activeBoardRow = boards.find((b) => b.id === requestedBoard) || boards[0] || null;
       const boardId = activeBoardRow ? activeBoardRow.id : "";
@@ -488,7 +521,6 @@ export async function handleApiRequest(request, ctx) {
         );
       }
 
-      const flags = await store.getFlags(FLAGS_DEFAULT);
       const sort = String(url.searchParams.get("sort") || "newest");
       const offset = Math.max(0, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0);
       const cursor = url.searchParams.get("cursor") || "";
@@ -502,23 +534,30 @@ export async function handleApiRequest(request, ctx) {
       let poll = [];
       let mine = [];
       let stats = { videos: 0, comments: 0, todayComments: 0, unread: 0, latestCreated: 0, latestId: null };
-      const previousSeen = await store.getSeen(session.user.id, month);
+      let previousSeen = 0;
       const viewUntil = Date.now();
 
       if (boardId) {
+        previousSeen = session.hasStoredUser ? await store.getSeen(session.user.id, month) : 0;
+        const [threadResult, pollRes, mineRes, statsRes] = await Promise.all([
+          videoId || groupId
+            ? store.getFocusedMediaThread(boardId, videoId, groupId, session.user.id, isMod)
+            : store.listPosts(boardId, { sort, offset, cursor, viewerId: session.user.id, isMod }),
+          store.getPollSummary(boardId),
+          session.hasStoredUser ? store.getUserPollVotes(boardId, session.user.id) : [],
+          store.getBoardStats(boardId, month, previousSeen, jstDayStartMs()),
+        ]);
         if (videoId || groupId) {
-          const focusRes = await store.getFocusedMediaThread(boardId, videoId, groupId, session.user.id, isMod);
-          videoPost = focusRes.video ? formatPost(focusRes.video, session.user.id, isMod) : null;
-          mediaItems = focusRes.mediaItems.map((r) => formatPost(r, session.user.id, isMod));
-          posts = focusRes.comments.map((r) => formatPost(r, session.user.id, isMod));
+          videoPost = threadResult.video ? formatPost(threadResult.video, session.user.id, isMod) : null;
+          mediaItems = threadResult.mediaItems.map((r) => formatPost(r, session.user.id, isMod));
+          posts = threadResult.comments.map((r) => formatPost(r, session.user.id, isMod));
         } else {
-          const listRes = await store.listPosts(boardId, { sort, offset, cursor, viewerId: session.user.id, isMod });
-          posts = listRes.posts.map((r) => formatPost(r, session.user.id, isMod));
-          nextCursor = listRes.nextCursor;
+          posts = threadResult.posts.map((r) => formatPost(r, session.user.id, isMod));
+          nextCursor = threadResult.nextCursor;
         }
-        poll = await store.getPollSummary(boardId);
-        mine = await store.getUserPollVotes(boardId, session.user.id);
-        stats = await store.getBoardStats(boardId, month, previousSeen, jstDayStartMs());
+        poll = pollRes;
+        mine = mineRes;
+        stats = statsRes;
       }
 
       let badges = [];
@@ -538,6 +577,7 @@ export async function handleApiRequest(request, ctx) {
             badges,
           },
           anonymous: session.user.role !== "owner",
+          viewerToken: session.freshToken || undefined,
           month,
           currentMonth: nowMonth,
           writable: isWritableMonth(month, nowMonth),

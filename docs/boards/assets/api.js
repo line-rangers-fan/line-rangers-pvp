@@ -1,9 +1,13 @@
 const VIEWER_KEY = "line-rangers-community-viewer-v1";
 const OWNER_KEY = "line-rangers-community-owner-v1";
+const CONFIG_CACHE_KEY = "lr-board-config-v2";
+const BOARD_CACHE_PREFIX = "lr-board-snapshot-v1:";
+const DEFAULT_API_BASE = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev";
 const SAFE_VIEWER_RE = /^v1\.[a-f0-9-]{36}\.[0-9]{10,}\.[A-Za-z0-9_-]{43}$/;
 const SAFE_OWNER_RE = /^o1\.[0-9]{10,}\.[A-Za-z0-9_-]{43}$/;
 
 let cachedConfig = null;
+let configRefreshStarted = false;
 let resolvedApiBase;
 let viewerToken = "";
 let ownerToken = "";
@@ -31,15 +35,38 @@ function isAllowedApiUrl(raw) {
 export async function loadConfig() {
   if (cachedConfig) return cachedConfig;
   try {
-    const res = await fetch("../data/community_config.json", { cache: "no-store" });
-    if (res.ok) {
-      cachedConfig = await res.json();
-      return cachedConfig;
+    const raw = localStorage.getItem(CONFIG_CACHE_KEY);
+    if (raw) {
+      cachedConfig = JSON.parse(raw);
     }
   } catch {
     // ignore
   }
-  cachedConfig = { schemaVersion: 2, apiBaseUrl: "", legacyMediaFallbackBase: "https://line-rangers-pvp-community-production.n-yu1791.workers.dev" };
+  if (!configRefreshStarted) {
+    configRefreshStarted = true;
+    void fetch("../data/community_config.json", { cache: "no-cache" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((fresh) => {
+        if (!fresh || typeof fresh !== "object") return;
+        cachedConfig = fresh;
+        const freshBase = isAllowedApiUrl(fresh.apiBaseUrl);
+        if (freshBase && !new URLSearchParams(location.search).get("api")) {
+          resolvedApiBase = freshBase;
+        }
+        try {
+          localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(fresh));
+        } catch {
+          // ignore
+        }
+      })
+      .catch(() => {});
+  }
+  if (cachedConfig) return cachedConfig;
+  cachedConfig = {
+    schemaVersion: 2,
+    apiBaseUrl: isLocalHost() ? "" : DEFAULT_API_BASE,
+    legacyMediaFallbackBase: "https://line-rangers-pvp-community-production.n-yu1791.workers.dev",
+  };
   return cachedConfig;
 }
 
@@ -51,14 +78,50 @@ export async function getApiBase() {
     resolvedApiBase = fromQuery;
     return resolvedApiBase;
   }
-  const cfg = await loadConfig();
-  const fromConfig = isAllowedApiUrl(cfg?.apiBaseUrl);
-  if (fromConfig) {
-    resolvedApiBase = fromConfig;
+  if (isLocalHost()) {
+    resolvedApiBase = "";
     return resolvedApiBase;
   }
-  resolvedApiBase = isLocalHost() ? "" : null;
+  const cfg = await loadConfig();
+  const fromConfig = isAllowedApiUrl(cfg?.apiBaseUrl);
+  resolvedApiBase = fromConfig ?? DEFAULT_API_BASE;
   return resolvedApiBase;
+}
+
+export function saveViewerToken(token) {
+  if (SAFE_VIEWER_RE.test(token || "")) {
+    viewerToken = token;
+    try {
+      localStorage.setItem(VIEWER_KEY, token);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function readCachedBoardSnapshot(month, board) {
+  try {
+    const raw = localStorage.getItem(`${BOARD_CACHE_PREFIX}${month || "cur"}:${board || "first"}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && Array.isArray(parsed.boards) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedBoardSnapshot(month, board, payload) {
+  if (!payload || !Array.isArray(payload.boards) || payload.staticReadOnly) return;
+  try {
+    const serialized = JSON.stringify(payload);
+    if (serialized.length > 400000) return;
+    localStorage.setItem(`${BOARD_CACHE_PREFIX}${month || "cur"}:${board || "first"}`, serialized);
+    if (payload.month && payload.board) {
+      localStorage.setItem(`${BOARD_CACHE_PREFIX}cur:first`, serialized);
+    }
+  } catch {
+    // ignore quota errors
+  }
 }
 
 export function getSavedViewerToken() {
@@ -98,25 +161,21 @@ export async function apiFetch(path, options = {}) {
   const base = await getApiBase();
   if (base === null) throw new Error("static_only");
 
+  const method = String(options.method || "GET").toUpperCase();
+  const isRead = method === "GET" || method === "HEAD";
+
   async function ensureToken() {
     if (getSavedViewerToken()) return viewerToken;
     const res = await fetch(`${base}/api/session`, { cache: "no-store" });
     if (!res.ok) throw new Error("unavailable");
     const json = await res.json();
-    if (SAFE_VIEWER_RE.test(json.viewerToken || "")) {
-      viewerToken = json.viewerToken;
-      try {
-        localStorage.setItem(VIEWER_KEY, viewerToken);
-      } catch {
-        // ignore
-      }
-    }
+    saveViewerToken(json.viewerToken || "");
     return viewerToken;
   }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const headers = new Headers(options.headers || {});
-    const v = await ensureToken();
+    const v = isRead && attempt === 0 ? getSavedViewerToken() : await ensureToken();
     if (v) headers.set("X-LR-Viewer", v);
     const o = getSavedOwnerToken();
     if (o) headers.set("X-LR-Owner", o);
@@ -152,25 +211,35 @@ export async function mediaUrlForPost(post) {
 }
 
 let staticBundlePromise = null;
+let archiveBundlePromise = null;
 
 export async function loadStaticBundle() {
   if (staticBundlePromise) return staticBundlePromise;
   staticBundlePromise = (async () => {
-    const [charsRes, detailsRes, archiveRes] = await Promise.all([
-      fetch("../data/community_characters.json", { cache: "no-store" }),
-      fetch("../data/community_ranger_details.json", { cache: "no-store" }),
-      fetch("../data/community_archive_seed.json", { cache: "no-store" }),
+    const [charsRes, detailsRes] = await Promise.all([
+      fetch("../data/community_characters.json", { cache: "no-cache" }),
+      fetch("../data/community_ranger_details.json", { cache: "no-cache" }),
     ]);
     const chars = charsRes.ok ? await charsRes.json() : { characters: [] };
     const details = detailsRes.ok ? await detailsRes.json() : { units: {} };
-    const archive = archiveRes.ok ? await archiveRes.json() : { months: {} };
-    return { chars, details, archive };
+    return { chars, details };
   })();
   return staticBundlePromise;
 }
 
-export async function buildStaticBoardState({ month, board, sort = "newest" }) {
-  const { chars, archive } = await loadStaticBundle();
+export async function loadStaticArchive() {
+  if (archiveBundlePromise) return archiveBundlePromise;
+  archiveBundlePromise = fetch("../data/community_archive_seed.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : { months: {} }))
+    .catch(() => ({ months: {} }));
+  return archiveBundlePromise;
+}
+
+export async function buildStaticBoardState({ month, board, sort = "newest", includeArchive = true }) {
+  const [{ chars }, archive] = await Promise.all([
+    loadStaticBundle(),
+    includeArchive ? loadStaticArchive() : Promise.resolve({ months: {} }),
+  ]);
   const list = Array.isArray(chars.characters) ? chars.characters : [];
   const monthSet = new Set();
   for (const c of list) {

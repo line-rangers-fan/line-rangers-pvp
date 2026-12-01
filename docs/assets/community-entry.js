@@ -16,6 +16,8 @@ const COMMUNITY_BOARD_ENTRY_CONFIG = Object.freeze({
 
 const COMMUNITY_ENTRY_LANGUAGES = Object.freeze(["ja", "en", "zh", "th"]);
 const COMMUNITY_VIEWER_STORAGE_KEY = "line-rangers-community-viewer-v1";
+const COMMUNITY_ENTRY_CACHE_KEY = "line-rangers-community-entry-cache-v1";
+const DEFAULT_COMMUNITY_API_BASE = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev";
 const COMMUNITY_VIEWER_TOKEN_PATTERN = /^v1\.[a-f0-9-]{36}\.[0-9]{10,}\.[A-Za-z0-9_-]{43}$/;
 
 const COMMUNITY_ENTRY_COPY = {
@@ -139,11 +141,11 @@ function buildBoardLink({ month, board } = {}) {
   return `${COMMUNITY_BOARD_ENTRY_CONFIG.url}?${qs.toString()}`;
 }
 
-async function fetchJsonSafe(url, headers = {}) {
+async function fetchJsonSafe(url, headers = {}, cacheMode = "no-cache") {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), COMMUNITY_BOARD_ENTRY_CONFIG.timeoutMs);
   try {
-    const res = await fetch(url, { cache: "no-store", headers, signal: controller.signal });
+    const res = await fetch(url, { cache: cacheMode, headers, signal: controller.signal });
     if (!res.ok) return null;
     const text = await res.text();
     if (text.length > COMMUNITY_BOARD_ENTRY_CONFIG.maxBytes) return null;
@@ -189,33 +191,28 @@ function saveViewer(tok) {
   }
 }
 
-async function resolveEntryState() {
-  const cfg = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.configPath);
-  const localOrigin = location.hostname === "127.0.0.1" || location.hostname === "localhost" ? "" : null;
-  const apiBase = allowedApiOrigin(new URLSearchParams(location.search).get("api")) ?? allowedApiOrigin(cfg?.apiBaseUrl) ?? localOrigin;
-
-  if (apiBase !== null) {
-    const headers = {};
-    const v = getSavedViewer();
-    if (v) headers["X-LR-Viewer"] = v;
-    const live = await fetchJsonSafe(`${apiBase}/api/activity?public=1`, headers);
-    if (live && Array.isArray(live.topics) && live.topics.length) {
-      if (live.viewerToken) saveViewer(live.viewerToken);
-      return {
-        month: live.month || live.currentMonth,
-        currentMonth: live.currentMonth,
-        isFallbackMonth: Boolean(live.isFallbackMonth),
-        unread: Number(live.unread || 0),
-        videos: Number(live.videos || 0),
-        comments: Number(live.comments || 0),
-        featured: live.featured || null,
-        topics: live.topics.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics),
-      };
-    }
+function readCachedEntryState() {
+  try {
+    const raw = localStorage.getItem(COMMUNITY_ENTRY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && Array.isArray(parsed.topics) && parsed.topics.length ? parsed : null;
+  } catch {
+    return null;
   }
+}
 
-  // Static fallback directly from auto-updated docs/data/community_characters.json
-  const chars = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.charactersPath);
+function writeCachedEntryState(state) {
+  if (!state || !Array.isArray(state.topics) || !state.topics.length) return;
+  try {
+    localStorage.setItem(COMMUNITY_ENTRY_CACHE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+async function resolveStaticEntryState() {
+  const chars = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.charactersPath, {}, "no-cache");
   const list = Array.isArray(chars?.characters) ? chars.characters : [];
   if (!list.length) return null;
 
@@ -224,32 +221,14 @@ async function resolveEntryState() {
   const displayMonth = list.some((c) => c.releaseMonth === currentMonth) ? currentMonth : months[0];
   const monthChars = list.filter((c) => c.releaseMonth === displayMonth);
 
-  const archive = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.archivePath);
-  let videos = 0;
-  let comments = 0;
-  let featured = null;
-  const monthArch = archive?.months?.[displayMonth];
-  if (monthArch) {
-    for (const [boardId, bobj] of Object.entries(monthArch)) {
-      videos += Number(bobj.stats?.videos || 0);
-      comments += Number(bobj.stats?.comments || 0);
-      for (const p of bobj.posts || []) {
-        const score = (p.likes || 0) * 2 + (p.helpful || 0) * 3;
-        if (p.body && (!featured || score > featured._score)) {
-          featured = { id: p.id, board: boardId, body: p.body, likes: p.likes || 0, helpful: p.helpful || 0, _score: score };
-        }
-      }
-    }
-  }
-
   return {
     month: displayMonth,
     currentMonth,
     isFallbackMonth: displayMonth !== currentMonth,
     unread: 0,
-    videos,
-    comments,
-    featured,
+    videos: 0,
+    comments: 0,
+    featured: null,
     topics: monthChars.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics).map((c) => ({
       id: `${c.releaseMonth}:${c.id}`,
       month: c.releaseMonth,
@@ -262,6 +241,80 @@ async function resolveEntryState() {
       adoptionRate: c.adoptionRate ?? null,
     })),
   };
+}
+
+async function resolveEntryState() {
+  const localOrigin = location.hostname === "127.0.0.1" || location.hostname === "localhost" ? "" : null;
+  const qpApi = allowedApiOrigin(new URLSearchParams(location.search).get("api"));
+  const initialApiBase = qpApi ?? localOrigin ?? DEFAULT_COMMUNITY_API_BASE;
+
+  const cfgPromise = fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.configPath, {}, "no-cache");
+  const headers = {};
+  const v = getSavedViewer();
+  if (v) headers["X-LR-Viewer"] = v;
+
+  const live = await fetchJsonSafe(`${initialApiBase}/api/activity?public=1`, headers, "default");
+  if (live && Array.isArray(live.topics) && live.topics.length) {
+    if (live.viewerToken) saveViewer(live.viewerToken);
+    const out = {
+      month: live.month || live.currentMonth,
+      currentMonth: live.currentMonth,
+      isFallbackMonth: Boolean(live.isFallbackMonth),
+      unread: Number(live.unread || 0),
+      videos: Number(live.videos || 0),
+      comments: Number(live.comments || 0),
+      featured: live.featured || null,
+      topics: live.topics.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics),
+    };
+    writeCachedEntryState(out);
+    return out;
+  }
+
+  const cfg = await cfgPromise;
+  const cfgApi = allowedApiOrigin(cfg?.apiBaseUrl);
+  if (cfgApi && cfgApi !== initialApiBase) {
+    const retryLive = await fetchJsonSafe(`${cfgApi}/api/activity?public=1`, headers, "default");
+    if (retryLive && Array.isArray(retryLive.topics) && retryLive.topics.length) {
+      const out = {
+        month: retryLive.month || retryLive.currentMonth,
+        currentMonth: retryLive.currentMonth,
+        isFallbackMonth: Boolean(retryLive.isFallbackMonth),
+        unread: Number(retryLive.unread || 0),
+        videos: Number(retryLive.videos || 0),
+        comments: Number(retryLive.comments || 0),
+        featured: retryLive.featured || null,
+        topics: retryLive.topics.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics),
+      };
+      writeCachedEntryState(out);
+      return out;
+    }
+  }
+
+  // Static fallback directly from auto-updated docs/data/community_characters.json
+  const staticState = await resolveStaticEntryState();
+  if (!staticState) return null;
+  const archive = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.archivePath, {}, "no-cache");
+  const monthArch = archive?.months?.[staticState.month];
+  if (monthArch) {
+    for (const [boardId, bobj] of Object.entries(monthArch)) {
+      staticState.videos += Number(bobj.stats?.videos || 0);
+      staticState.comments += Number(bobj.stats?.comments || 0);
+      for (const p of bobj.posts || []) {
+        const score = (p.likes || 0) * 2 + (p.helpful || 0) * 3;
+        if (p.body && (!staticState.featured || score > staticState.featured._score)) {
+          staticState.featured = {
+            id: p.id,
+            board: boardId,
+            body: p.body,
+            likes: p.likes || 0,
+            helpful: p.helpful || 0,
+            _score: score,
+          };
+        }
+      }
+    }
+  }
+  return staticState;
 }
 
 function renderEntryWidget(state) {
@@ -413,10 +466,24 @@ function renderEntryWidget(state) {
 
 async function loadCommunityActivity() {
   if (communityEntryInFlight) return communityEntryInFlight;
+  const cached = !lastRenderedState ? readCachedEntryState() : null;
+  if (cached) {
+    lastRenderedState = cached;
+    renderEntryWidget(cached);
+  } else if (!lastRenderedState) {
+    void resolveStaticEntryState().then((staticPreview) => {
+      if (staticPreview && !lastRenderedState) {
+        lastRenderedState = staticPreview;
+        renderEntryWidget(staticPreview);
+      }
+    });
+  }
   communityEntryInFlight = (async () => {
     const state = await resolveEntryState();
-    lastRenderedState = state;
-    renderEntryWidget(state);
+    if (state) {
+      lastRenderedState = state;
+      renderEntryWidget(state);
+    }
   })().finally(() => {
     communityEntryInFlight = null;
   });
