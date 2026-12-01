@@ -134,6 +134,12 @@ jobs:
         timeout-minutes: 3
         run: python scripts/cache_character_images.py
 
+      - name: Update monthly community board characters
+        if: steps.decision.outputs.due == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python scripts/update_community_characters.py
+
       - name: Rebuild verified comparisons
         if: steps.decision.outputs.due == 'true'
         run: python scripts/rebuild_cross_sample_comparisons.py
@@ -243,7 +249,6 @@ jobs:
             return 1
           }
           dispatch_workflow deploy-github-pages.yml
-          dispatch_workflow sync-production-pvp.yml
 
       - name: Upload debug artifacts
         if: always()

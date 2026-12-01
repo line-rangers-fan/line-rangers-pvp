@@ -1,0 +1,3512 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-01T10:21:56.278202+09:00",
+  "units": {
+    "u1631e-sally": {
+      "stats": {
+        "elementKey": "light",
+        "mineral": 1710,
+        "typeKey": "INT",
+        "attackRange": 580,
+        "grade": 9,
+        "abilityCode": "ab233_antifreeze",
+        "abilityCode2": "ab235_perforate"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1631e-sally",
+          "language": "ja",
+          "name": "9★ 太陽のかに座 サリー",
+          "displayName": "太陽のかに座 サリー",
+          "stats": {
+            "element": "光",
+            "mineral": "1710",
+            "type": "知能",
+            "attackRange": 580
+          },
+          "skills": [
+            {
+              "name": "キラキラ花火",
+              "description": "光る蟹の形をした花火を打ち上げ、味方に良い効果を与える。",
+              "effects": [
+                "攻撃力300%アップ (7秒)",
+                "攻撃射程20%アップ (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1630_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "攻撃力アップ",
+                    "area": 330,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻撃射程アップ",
+                    "area": 330,
+                    "factor": "+20%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "地中からの奇襲",
+              "description": "大きなハサミで敵を奇襲攻撃し、悪い効果を与える。",
+              "effects": [
+                "敵の無敵持続解除 (3秒)",
+                "デバフ解除阻止 (12秒)",
+                "敵の攻撃速度90%ダウン (12秒)",
+                "攻撃力×4000%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1630_sally.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 15,
+                "rows": [
+                  {
+                    "effect": "敵の無敵を消す（持続）",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "デバフ解除阻止",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "攻撃速度ダウン",
+                    "area": 390,
+                    "factor": "-90%",
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 390,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1631e-sally"
+        },
+        "en": {
+          "unitCode": "u1631e-sally",
+          "language": "en",
+          "name": "9★ Sun Cancer Sally",
+          "displayName": "Sun Cancer Sally",
+          "stats": {
+            "element": "Light",
+            "mineral": "1710",
+            "type": "Intelligence",
+            "attackRange": 580
+          },
+          "skills": [
+            {
+              "name": "Sparkly Fireworks",
+              "description": "Shoots up shimmering crab-shaped fireworks. Good effects on allies.",
+              "effects": [
+                "ATK +300% (7 sec)",
+                "attack range +20% (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1630_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ATKUp",
+                    "area": 330,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ATK RangeUp",
+                    "area": 330,
+                    "factor": "+20%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Underground Ambush",
+              "description": "Attacks enemies with a gigantic claw. Bad effects on enemies.",
+              "effects": [
+                "Continuously cancels enemy invincibility (3 sec)",
+                "Nullifies debuff-canceling skills (12 sec)",
+                "Enemy ATK Speed -90% (12 sec)",
+                "ATK x 4000% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1630_sally.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 15,
+                "rows": [
+                  {
+                    "effect": "Remove Invincibility",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "Prevent Debuff Removal",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "ATK SpeedDown",
+                    "area": 390,
+                    "factor": "-90%",
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 390,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1631e-sally"
+        },
+        "zh": {
+          "unitCode": "u1631e-sally",
+          "language": "zh",
+          "name": "9★ 太陽巨蟹座莎莉",
+          "displayName": "太陽巨蟹座莎莉",
+          "stats": {
+            "element": "光",
+            "mineral": "1710",
+            "type": "智慧",
+            "attackRange": 580
+          },
+          "skills": [
+            {
+              "name": "閃亮煙火",
+              "description": "升起螃蟹造型的光輝煙火，並讓夥伴獲得正面效果。",
+              "effects": [
+                "提升攻擊力300% （7秒）",
+                "提升攻擊射程20% （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1630_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "攻擊力提升",
+                    "area": 330,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻擊射程提升",
+                    "area": 330,
+                    "factor": "+20%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "從地底突襲",
+              "description": "用巨大蟹螯對敵人進行突襲攻擊，並產生負面效果。",
+              "effects": [
+                "解除敵人的持續無敵狀態 （3秒）",
+                "防止負面狀態被解除 （12秒）",
+                "使敵人的攻擊速度減少90% （12秒）",
+                "攻擊力×4000%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1630_sally.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 15,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "阻止解除減益",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "攻擊速度降低",
+                    "area": 390,
+                    "factor": "-90%",
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 390,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1631e-sally"
+        },
+        "th": {
+          "unitCode": "u1631e-sally",
+          "language": "th",
+          "name": "9★ Sally กลุ่มดาวปูแสงตะวัน",
+          "displayName": "Sally กลุ่มดาวปูแสงตะวัน",
+          "stats": {
+            "element": "แสง",
+            "mineral": "1710",
+            "type": "ปัญญา",
+            "attackRange": 580
+          },
+          "skills": [
+            {
+              "name": "ดอกไม้ไฟสว่างไสว",
+              "description": "ยิงดอกไม้ไฟรูปปูสว่างไสว สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มพลังโจมตี 300% (7 วินาที)",
+                "เพิ่มระยะโจมตี 20% (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1630_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "พลังโจมตีเพิ่มขึ้น",
+                    "area": 330,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ระยะโจมตีเพิ่มขึ้น",
+                    "area": 330,
+                    "factor": "+20%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ลอบจู่โจมจากใต้ดิน",
+              "description": "ลอบจู่โจมศัตรูด้วยก้ามขนาดใหญ่ และสร้างผลลัพธ์ด้านลบ",
+              "effects": [
+                "ยกเลิกภาวะอมตะของศัตรู อย่างต่อเนื่อง (3 วินาที)",
+                "หยุดยั้งการยกเลิกผลลัพธ์ด้านลบ (12 วินาที)",
+                "ลดความเร็วในการโจมตีของศัตรู 90% (12 วินาที)",
+                "สร้างความเสียหาย 4000% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1630_sally.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 15,
+                "rows": [
+                  {
+                    "effect": "ลบอมตะศัตรู",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "ป้องกันการล้างดีบัฟ",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "ความเร็วโจมตีลดลง",
+                    "area": 390,
+                    "factor": "-90%",
+                    "durationSeconds": 12
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 390,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1631e-sally"
+        }
+      }
+    },
+    "u1635e-su": {
+      "stats": {
+        "elementKey": "tree",
+        "mineral": 1900,
+        "typeKey": "INT",
+        "attackRange": 380,
+        "grade": 9,
+        "abilityCode": "ab701_team_2610",
+        "abilityCode2": "ab227_st_stun_agi"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1635e-su",
+          "language": "ja",
+          "name": "9★ ナイトオブラウンズ 枢木スザク",
+          "displayName": "ナイトオブラウンズ 枢木スザク",
+          "stats": {
+            "element": "木",
+            "mineral": "1900",
+            "type": "知能",
+            "attackRange": 380
+          },
+          "skills": [
+            {
+              "name": "騎士の誓い",
+              "description": "跪いて騎士として戦うことを誓う。",
+              "effects": [
+                "スキル発動率30%アップ (10秒)",
+                "スキル命中率30%アップ (10秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "スキル発動率アップ",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "スキル命中率アップ",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ハドロンブラスター",
+              "description": "ランスロット・コンクエスターを召喚する。 ハドロンブラスターを放つ。",
+              "effects": [
+                "敵の無敵スキル解除",
+                "敵の移動速度40%ダウン (7秒)",
+                "範囲内の敵のスキル抵抗 60%ダウン (7秒)",
+                "攻撃力×4700%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "敵の無敵スキル解除",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "移動速度ダウン",
+                    "area": 440,
+                    "factor": "-40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "スキル抵抗ダウン",
+                    "area": 440,
+                    "factor": "-60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 440,
+                    "factor": "×4,700%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1635e-su"
+        },
+        "en": {
+          "unitCode": "u1635e-su",
+          "language": "en",
+          "name": "9★ Knights of the Round Suzaku",
+          "displayName": "Knights of the Round Suzaku",
+          "stats": {
+            "element": "Wood",
+            "mineral": "1900",
+            "type": "Intelligence",
+            "attackRange": 380
+          },
+          "skills": [
+            {
+              "name": "Knight's Oath",
+              "description": "Kneels and swears to fight as a knight.",
+              "effects": [
+                "Skill Use Rate +30% (10 sec)",
+                "Skill Hit Rate +30% (10 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "Skill Use RateUp",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "Skill Hit RateUp",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Hadron Blaster",
+              "description": "Summons Lancelot Conquista. Fires the Hadron Blaster.",
+              "effects": [
+                "Cancels enemy invincibility skills",
+                "Enemy Move Speed -40% (7 sec)",
+                "Enemy Skill Resistance -60% (7 sec)",
+                "ATK x 4700% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Cancel Enemy Invincibility",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Move SpeedDown",
+                    "area": 440,
+                    "factor": "-40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Skill ResistDown",
+                    "area": 440,
+                    "factor": "-60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 440,
+                    "factor": "×4,700%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1635e-su"
+        },
+        "zh": {
+          "unitCode": "u1635e-su",
+          "language": "zh",
+          "name": "9★ 圓桌騎士 樞木朱雀",
+          "displayName": "圓桌騎士 樞木朱雀",
+          "stats": {
+            "element": "木",
+            "mineral": "1900",
+            "type": "智慧",
+            "attackRange": 380
+          },
+          "skills": [
+            {
+              "name": "騎士之誓",
+              "description": "跪下並誓言作為騎士而戰。",
+              "effects": [
+                "提升技能發動率30% （10秒）",
+                "提升技能命中率30% （10秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "技能發動率提升",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "技能命中率提升",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "強子砲",
+              "description": "召喚蘭斯洛特‧征服者， 並施放強子砲。",
+              "effects": [
+                "解除敵人的無敵技能",
+                "使敵人的移動速度減少40% （7秒）",
+                "使範圍內敵人的技能抗性減少60% （7秒）",
+                "攻擊力×4700%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵技能",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "移動速度降低",
+                    "area": 440,
+                    "factor": "-40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "技能抗性降低",
+                    "area": 440,
+                    "factor": "-60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 440,
+                    "factor": "×4,700%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1635e-su"
+        },
+        "th": {
+          "unitCode": "u1635e-su",
+          "language": "th",
+          "name": "9★ ไนท์ออฟราวด์ คุรุรุกิ สุซาคุ",
+          "displayName": "ไนท์ออฟราวด์ คุรุรุกิ สุซาคุ",
+          "stats": {
+            "element": "ไม้",
+            "mineral": "1900",
+            "type": "ปัญญา",
+            "attackRange": 380
+          },
+          "skills": [
+            {
+              "name": "คำถวายสัตย์ของอัศวิน",
+              "description": "คุกเข่าสาบานว่าจะต่อสู้ในฐานะอัศวิน",
+              "effects": [
+                "เพิ่มอัตราการใช้ทักษะ 30% (10 วินาที)",
+                "เพิ่มอัตราความแม่นยำของทักษะ 30% (10 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "โอกาสใช้สกิลเพิ่มขึ้น",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "ความแม่นยำสกิลเพิ่มขึ้น",
+                    "area": 360,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ฮาดรอนบลาสเตอร์",
+              "description": "อัญเชิญแลนสล็อตคอนเควสเตอร์ ยิงฮาดรอนบลาสเตอร์",
+              "effects": [
+                "ยกเลิกทักษะอมตะของศัตรู",
+                "ลดความเร็วการเคลื่อนที่ของศัตรู 40% (7 วินาที)",
+                "ลดการต้านทักษะของศัตรูในพื้นที่ 60% (7 วินาที)",
+                "สร้างความเสียหาย 4700% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1634_su.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ยกเลิกอมตะศัตรู",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "ความเร็วเคลื่อนที่ลดลง",
+                    "area": 440,
+                    "factor": "-40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ต้านทานสกิลลดลง",
+                    "area": 440,
+                    "factor": "-60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 440,
+                    "factor": "×4,700%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1635e-su"
+        }
+      }
+    },
+    "u1633e-le": {
+      "stats": {
+        "elementKey": "water",
+        "mineral": 1800,
+        "typeKey": "AGI",
+        "attackRange": 400,
+        "grade": 9,
+        "abilityCode": "ab701_team_2610",
+        "abilityCode2": "ab227_st_stun_str"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1633e-le",
+          "language": "ja",
+          "name": "9★ ゼロ ルルーシュ",
+          "displayName": "ゼロ ルルーシュ",
+          "stats": {
+            "element": "水",
+            "mineral": "1800",
+            "type": "敏捷",
+            "attackRange": 400
+          },
+          "skills": [
+            {
+              "name": "絶対遵守",
+              "description": "ゼロの衣装に着替え、 ギアスを発動させる。",
+              "effects": [
+                "スキル回避率30%アップ (10秒)",
+                "味方のスキル範囲30%アップ (10秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1632_le.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "スキル回避率アップ",
+                    "area": 300,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "スキル範囲アップ",
+                    "area": 300,
+                    "factor": "+130%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "拡散構造相転移砲",
+              "description": "蜃気楼を召喚する。 拡散構造相転移砲を放つ",
+              "effects": [
+                "敵の無敵スキル解除",
+                "敵のバフ効果持続解除 (4秒)",
+                "敵軍スキル使用不可 (7秒)",
+                "攻撃力×4400%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1632_le.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "敵の無敵スキル解除",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "敵のバフ継続解除",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 4
+                  },
+                  {
+                    "effect": "沈黙",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 440,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1633e-le"
+        },
+        "en": {
+          "unitCode": "u1633e-le",
+          "language": "en",
+          "name": "9★ Zero Lelouch",
+          "displayName": "Zero Lelouch",
+          "stats": {
+            "element": "Water",
+            "mineral": "1800",
+            "type": "Agility",
+            "attackRange": 400
+          },
+          "skills": [
+            {
+              "name": "Absolute Obedience",
+              "description": "Changes into Zero's outfit and activates his Geass.",
+              "effects": [
+                "Skill Evade Rate +30% (10 sec)",
+                "Allies' Skill Range +30% (10 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1632_le.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "Skill Evade RateUp",
+                    "area": 300,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "Skill RangeUp",
+                    "area": 300,
+                    "factor": "+130%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "D.C.P.T.Cannon",
+              "description": "Summons the Shinkiro. Fires the Diffusion Composition Phase Transition Cannon.",
+              "effects": [
+                "Cancels enemy invincibility skills",
+                "Continuously cancels enemy buffs (4 sec)",
+                "Makes enemy skills unusable (7 sec)",
+                "ATK x 4400% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1632_le.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Cancel Enemy Invincibility",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Purge Enemy Buffs",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 4
+                  },
+                  {
+                    "effect": "Silence",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 440,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1633e-le"
+        },
+        "zh": {
+          "unitCode": "u1633e-le",
+          "language": "zh",
+          "name": "9★ ZERO 魯路修",
+          "displayName": "ZERO 魯路修",
+          "stats": {
+            "element": "水",
+            "mineral": "1800",
+            "type": "敏捷",
+            "attackRange": 400
+          },
+          "skills": [
+            {
+              "name": "絕對遵守",
+              "description": "換上ZERO的服裝， 並發動GEASS。",
+              "effects": [
+                "提升技能閃避機率30% （10秒）",
+                "使夥伴的技能範圍擴大30% （10秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1632_le.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "技能閃避率提升",
+                    "area": 300,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "技能範圍提升",
+                    "area": 300,
+                    "factor": "+130%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "擴散構造相轉移砲",
+              "description": "召喚海市蜃樓， 並施放擴散構造相轉移砲。",
+              "effects": [
+                "解除敵人的無敵技能",
+                "解除敵人的持續增益效果 （4秒）",
+                "使敵人無法使用技能 （7秒）",
+                "攻擊力×4400%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1632_le.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵技能",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "持續清除敵方增益",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 4
+                  },
+                  {
+                    "effect": "沉默",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 440,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1633e-le"
+        },
+        "th": {
+          "unitCode": "u1633e-le",
+          "language": "th",
+          "name": "9★ ซีโร่ ลูลูช",
+          "displayName": "ซีโร่ ลูลูช",
+          "stats": {
+            "element": "น้ำ",
+            "mineral": "1800",
+            "type": "ว่องไว",
+            "attackRange": 400
+          },
+          "skills": [
+            {
+              "name": "คำสั่งอันเป็นที่สุด",
+              "description": "เปลี่ยนเป็นชุดซีโร่แล้วสำแดงพลังกีอัส",
+              "effects": [
+                "เพิ่มอัตราการหลบทักษะ 30% (10 วินาที)",
+                "เพิ่มพื้นที่การใช้ทักษะของพรรคพวก 30% (10 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1632_le.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "อัตราหลบสกิลเพิ่มขึ้น",
+                    "area": 300,
+                    "factor": "+30%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "ระยะสกิลเพิ่มขึ้น",
+                    "area": 300,
+                    "factor": "+130%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ปืนใหญ่ฮาดรอนยิงกระจาย",
+              "description": "อัญเชิญชินคิโร ยิงปืนใหญ่ฮาดรอนแบบกระจาย",
+              "effects": [
+                "ยกเลิกทักษะอมตะของศัตรู",
+                "ยกเลิกผลลัพธ์บัฟของศัตรู อย่างต่อเนื่อง (4 วินาที)",
+                "ห้ามศัตรูใช้ทักษะ (7 วินาที)",
+                "สร้างความเสียหาย 4400% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1632_le.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ยกเลิกอมตะศัตรู",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "ล้างบัฟศัตรูต่อเนื่อง",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 4
+                  },
+                  {
+                    "effect": "ใบ้",
+                    "area": 440,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 440,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1633e-le"
+        }
+      }
+    },
+    "u1650e-mi": {
+      "stats": {
+        "elementKey": "tree",
+        "mineral": 1710,
+        "typeKey": "AGI",
+        "attackRange": 370,
+        "grade": 9,
+        "abilityCode": "ab701_team_2612",
+        "abilityCode2": "ab219_mineraladd2"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1650e-mi",
+          "language": "ja",
+          "name": "9★ ワン・フォー・オール 緑谷出久",
+          "displayName": "ワン・フォー・オール 緑谷出久",
+          "stats": {
+            "element": "木",
+            "mineral": "1710",
+            "type": "敏捷",
+            "attackRange": 370
+          },
+          "skills": [
+            {
+              "name": "連なる星霜",
+              "description": "背後に8人のオーラが出て、黒鞭が伸びる。 味方に良い効果を与える。",
+              "effects": [
+                "スキル発動率40%アップ (7秒)",
+                "移動速度140%アップ (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1649_mi.png",
+              "details": {
+                "probability": 25,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "スキル発動率アップ",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "移動速度アップ",
+                    "area": 350,
+                    "factor": "+140%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "デトロイトスマッシュ 五重",
+              "description": "敵に向かって素早くジャンプし、 思いっきり拳を叩きつける。 敵に悪い効果を与える。",
+              "effects": [
+                "敵の無敵持続解除 (7秒)",
+                "敵のスキル回避率 70% ダウン (7秒)",
+                "一部の敵に恐怖効果 (7秒)",
+                "攻撃力×4600%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1649_mi.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "敵の無敵を消す（持続）",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "スキル回避率ダウン",
+                    "area": 450,
+                    "factor": "-70%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "恐怖（後退・足止め）",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 450,
+                    "factor": "×4,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1650e-mi"
+        },
+        "en": {
+          "unitCode": "u1650e-mi",
+          "language": "en",
+          "name": "9★ One For All Izuku",
+          "displayName": "One For All Izuku",
+          "stats": {
+            "element": "Wood",
+            "mineral": "1710",
+            "type": "Agility",
+            "attackRange": 370
+          },
+          "skills": [
+            {
+              "name": "Across the Ages",
+              "description": "Auras of 8 people appear behind, and Blackwhip extends. Good effects on allies.",
+              "effects": [
+                "Skill Use Rate +40% (7 sec)",
+                "Move Speed +140% (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1649_mi.png",
+              "details": {
+                "probability": 25,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Skill Use RateUp",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Move SpeedUp",
+                    "area": 350,
+                    "factor": "+140%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Detroit Smash Quintuple",
+              "description": "Jumps swiftly toward enemies and strikes with a powerful punch. Bad effects on enemies.",
+              "effects": [
+                "Continuously cancels enemy invincibility (7 sec)",
+                "Enemy Skill Evade Rate -70% (7 sec)",
+                "Fear effect on some enemies (7 sec)",
+                "ATK x 4600% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1649_mi.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "Remove Invincibility",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Skill Evade RateDown",
+                    "area": 450,
+                    "factor": "-70%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Fear",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 450,
+                    "factor": "×4,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1650e-mi"
+        },
+        "zh": {
+          "unitCode": "u1650e-mi",
+          "language": "zh",
+          "name": "9★ 我為人人 綠谷出久",
+          "displayName": "我為人人 綠谷出久",
+          "stats": {
+            "element": "木",
+            "mineral": "1710",
+            "type": "敏捷",
+            "attackRange": 370
+          },
+          "skills": [
+            {
+              "name": "一連串歲月",
+              "description": "背後顯現8人的氣勢， 黑鞭延伸而出。 讓夥伴獲得正面效果。",
+              "effects": [
+                "提升技能發動率40% （7秒）",
+                "提升移動速度140% （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1649_mi.png",
+              "details": {
+                "probability": 25,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "技能發動率提升",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "移動速度提升",
+                    "area": 350,
+                    "factor": "+140%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "底特律爆碎風五重",
+              "description": "迅速朝敵人飛跳， 使勁地揮出拳頭。 對敵人產生負面效果。",
+              "effects": [
+                "解除敵人的持續無敵狀態 （5秒）",
+                "使敵人的技能閃避機率減少70% （7秒）",
+                "對部分敵人產生恐怖效果 （7秒）",
+                "攻擊力×4600%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1649_mi.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "技能閃避率降低",
+                    "area": 450,
+                    "factor": "-70%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "恐懼",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 450,
+                    "factor": "×4,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1650e-mi"
+        },
+        "th": {
+          "unitCode": "u1650e-mi",
+          "language": "th",
+          "name": "9★ วันฟอร์ออล มิโดริยะ",
+          "displayName": "วันฟอร์ออล มิโดริยะ",
+          "stats": {
+            "element": "ไม้",
+            "mineral": "1710",
+            "type": "ว่องไว",
+            "attackRange": 370
+          },
+          "skills": [
+            {
+              "name": "ช่วงเวลาต่อเนื่อง",
+              "description": "ออร่าของทั้ง 8 คนปรากฏขึ้นด้านหลัง พร้อมกับแส้ดำที่ยืดขยายออกไป สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มอัตราการใช้ทักษะ 40% (7 วินาที)",
+                "เพิ่มความเร็วการเคลื่อนที่ 140% (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1649_mi.png",
+              "details": {
+                "probability": 25,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "โอกาสใช้สกิลเพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความเร็วเคลื่อนที่เพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+140%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ดีทรอยต์สแมช ควินทูเพิล",
+              "description": "กระโดดพุ่งเข้าใส่ศัตรูอย่างรวดเร็ว แล้วฟาดกำปั้นลงไปสุดแรง สร้างผลลัพธ์ด้านลบให้ศัตรู",
+              "effects": [
+                "ยกเลิกภาวะอมตะของศัตรู อย่างต่อเนื่อง (7 วินาที)",
+                "ลดอัตราการหลบทักษะของศัตรู 70% (7 วินาที)",
+                "มอบผลลัพธ์สะพรึงกลัวให้ศัตรูบางส่วน (7 วินาที)",
+                "สร้างความเสียหาย 4600% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1649_mi.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "ลบอมตะศัตรู",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "อัตราหลบสกิลลดลง",
+                    "area": 450,
+                    "factor": "-70%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "หวาดกลัว",
+                    "area": 450,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 450,
+                    "factor": "×4,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1650e-mi"
+        }
+      }
+    },
+    "u1656e-to": {
+      "stats": {
+        "elementKey": "water",
+        "mineral": 1320,
+        "typeKey": "AGI",
+        "attackRange": 280,
+        "grade": 9,
+        "abilityCode": "ab701_team_2612",
+        "abilityCode2": "ab219_mineraladd2"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1656e-to",
+          "language": "ja",
+          "name": "9★ 半冷半燃 轟 焦凍",
+          "displayName": "半冷半燃 轟 焦凍",
+          "stats": {
+            "element": "水",
+            "mineral": "1320",
+            "type": "敏捷",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "赫灼熱拳 “燐(りん)”",
+              "description": "赫灼の極意を氷と炎で同時に発動し、極限の力を出す。 味方に良い効果を与える。",
+              "effects": [
+                "決定打の確率30%アップ (7秒)",
+                "回避率30%アップ (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "会心率アップ",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "回避率アップ",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "大氷海嘯(だいひょうかいしょう)",
+              "description": "素早く敵に近づき、ためた力で攻撃する。敵を氷で閉じ込める。 敵に悪い効果を与える。",
+              "effects": [
+                "敵の持続回復妨害 (7秒)",
+                "敵の木属性を無属性に変更 (7秒)",
+                "敵の水属性を無属性に変更 (7秒)",
+                "攻撃力×4400%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "持続回復妨害",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "木属性に変更",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "水属性に変更",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 360,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1656e-to"
+        },
+        "en": {
+          "unitCode": "u1656e-to",
+          "language": "en",
+          "name": "9★ Half-Cold Half-Hot Shoto",
+          "displayName": "Half-Cold Half-Hot Shoto",
+          "stats": {
+            "element": "Water",
+            "mineral": "1320",
+            "type": "Agility",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "Flashfire Fist: Phosphor",
+              "description": "Unleashes ultimate power, simultaneously activating the secrets of Flashfire using ice and fire. Good effects on allies.",
+              "effects": [
+                "Critical Rate +30% (7 sec)",
+                "Evade Rate +30% (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Crit RateUp",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Evade RateUp",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Great Glacial Aegir",
+              "description": "Quickly closes in on enemies, attacks with charged-up power and traps them in ice. Bad effects on enemies.",
+              "effects": [
+                "Negates enemies' regen (7 sec)",
+                "Changes Wood elemental enemies to None (7 sec)",
+                "Changes Water elemental enemies to None (7 sec)",
+                "ATK x 4400% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Block Continuous Heal",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Change to Wood Element",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Change to Water Element",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 360,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1656e-to"
+        },
+        "zh": {
+          "unitCode": "u1656e-to",
+          "language": "zh",
+          "name": "9★ 半凍半燃 轟焦凍",
+          "displayName": "半凍半燃 轟焦凍",
+          "stats": {
+            "element": "水",
+            "mineral": "1320",
+            "type": "敏捷",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "赫灼熱拳「燐」",
+              "description": "同時用冰火發動赫灼的奧義， 施展極限的力量。 讓夥伴獲得正面效果。",
+              "effects": [
+                "提升爆擊機率30% （7秒）",
+                "提升閃避機率30% （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "爆擊率提升",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "閃避率提升",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "大冰海嘯",
+              "description": "迅速接近敵人，用蓄力進行攻擊。 將敵人封在冰裡。 對敵人產生負面效果。",
+              "effects": [
+                "妨礙敵人持續回復 （7秒）",
+                "將木屬性敵人變為無屬性 （7秒）",
+                "將水屬性敵人變為無屬性 （7秒）",
+                "攻擊力×4400%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "阻礙持續恢復",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "變更為木屬性",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "變更為水屬性",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 360,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1656e-to"
+        },
+        "th": {
+          "unitCode": "u1656e-to",
+          "language": "th",
+          "name": "9★ กึ่งร้อนกึ่งเย็น โทโดโรกิ",
+          "displayName": "กึ่งร้อนกึ่งเย็น โทโดโรกิ",
+          "stats": {
+            "element": "น้ำ",
+            "mineral": "1320",
+            "type": "ว่องไว",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "หมัดแฟลชไฟร์ \"ฟอสเฟอร์\"",
+              "description": "ปลดปล่อยเคล็ดวิชาแฟลชไฟร์ด้วยน้ำแข็งและ เปลวเพลิงพร้อมกันเพื่อเค้นพลังระดับขีดสุดออกมา สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มอัตราการติดคริติคอล 30% (7 วินาที)",
+                "เพิ่มอัตราการหลบหลีก 30% (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "อัตราคริติคอลเพิ่มขึ้น",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "อัตราหลบเพิ่มขึ้น",
+                    "area": 330,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "คลื่นยักษ์น้ำแข็ง",
+              "description": "ประชิดศัตรูอย่างรวดเร็วแล้วโจมตีด้วยพลังที่สะสมไว้จากนั้นจึงผนึกศัตรูไว้ด้วยน้ำแข็ง สร้างผลลัพธ์ด้านลบให้ศัตรู",
+              "effects": [
+                "ขัดขวางการฟื้นฟูพลังชีวิตต่อเนื่องของศัตรู (7 วินาที)",
+                "เปลี่ยนศัตรูธาตุไม้เป็นธาตุไร้ธาตุ (7 วินาที)",
+                "เปลี่ยนศัตรูธาตุน้ำเป็นธาตุไร้ธาตุ (7 วินาที)",
+                "สร้างความเสียหาย 4400% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1655_to.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ขัดขวางฟื้นฟูต่อเนื่อง",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "เปลี่ยนเป็นธาตุไม้",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "เปลี่ยนเป็นธาตุน้ำ",
+                    "area": 360,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 360,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1656e-to"
+        }
+      }
+    },
+    "u1654e-ba": {
+      "stats": {
+        "elementKey": "fire",
+        "mineral": 1930,
+        "typeKey": "INT",
+        "attackRange": 440,
+        "grade": 9,
+        "abilityCode": "ab701_team_2612",
+        "abilityCode2": "ab219_mineraladd2"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1654e-ba",
+          "language": "ja",
+          "name": "9★ 爆破 爆豪勝己",
+          "displayName": "爆破 爆豪勝己",
+          "stats": {
+            "element": "火",
+            "mineral": "1930",
+            "type": "知能",
+            "attackRange": 440
+          },
+          "skills": [
+            {
+              "name": "ハウザーインパクト クラスター",
+              "description": "両手の爆発を利用して回転し、敵に向かう。 掌から強力な爆発が起こる。 敵に悪い効果を与える。",
+              "effects": [
+                "敵のバフ効果解除",
+                "範囲内の敵のスキル抵抗 40%ダウン (3秒)",
+                "攻撃力×4200%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 5,
+                "rows": [
+                  {
+                    "effect": "敵のバフ効果解除",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "スキル抵抗ダウン",
+                    "area": 390,
+                    "factor": "-40%",
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 390,
+                    "factor": "×4,200%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "爆破",
+              "description": "ニトロのような汗を使い、爆破の熱を出す。 味方に良い効果を与える。",
+              "effects": [
+                "スキル命中率40%アップ (7秒)",
+                "スキル回避率60%アップ (7秒)",
+                "体力×150%範囲回復(1秒あたり) (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "スキル命中率アップ",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "スキル回避率アップ",
+                    "area": 350,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "体力持続回復",
+                    "area": 350,
+                    "factor": "×150%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1654e-ba"
+        },
+        "en": {
+          "unitCode": "u1654e-ba",
+          "language": "en",
+          "name": "9★ Explosion Katsuki",
+          "displayName": "Explosion Katsuki",
+          "stats": {
+            "element": "Fire",
+            "mineral": "1930",
+            "type": "Intelligence",
+            "attackRange": 440
+          },
+          "skills": [
+            {
+              "name": "Howitzer Impact Cluster",
+              "description": "Uses explosions from the palms of both hands to spin toward enemies, releasing a powerful blast. Bad effects on enemies.",
+              "effects": [
+                "Cancels enemy buffs",
+                "Enemy Skill Resistance -40% (3 sec)",
+                "ATK x 4200% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 5,
+                "rows": [
+                  {
+                    "effect": "Remove Enemy Buffs",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Skill ResistDown",
+                    "area": 390,
+                    "factor": "-40%",
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 390,
+                    "factor": "×4,200%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Explosion",
+              "description": "Uses sweat like nitroglycerin to generate explosive heat. Good effects on allies.",
+              "effects": [
+                "Skill Hit Rate +40% (7 sec)",
+                "Skill Evade Rate +60% (7 sec)",
+                "HP x 150% Area Recovery (per sec) (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Skill Hit RateUp",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Skill Evade RateUp",
+                    "area": 350,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "HP Regeneration",
+                    "area": 350,
+                    "factor": "×150%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1654e-ba"
+        },
+        "zh": {
+          "unitCode": "u1654e-ba",
+          "language": "zh",
+          "name": "9★ 爆破 爆豪勝己",
+          "displayName": "爆破 爆豪勝己",
+          "stats": {
+            "element": "火",
+            "mineral": "1930",
+            "type": "智慧",
+            "attackRange": 440
+          },
+          "skills": [
+            {
+              "name": "榴彈砲著彈群集",
+              "description": "利用雙手爆炸翻轉身體並衝向敵人，手掌引發強力爆炸。 對敵人產生負面效果。",
+              "effects": [
+                "解除敵人的增益效果",
+                "使範圍內敵人的技能抗性減少40% （3秒）",
+                "攻擊力×4200%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 5,
+                "rows": [
+                  {
+                    "effect": "解除敵方增益",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "技能抗性降低",
+                    "area": 390,
+                    "factor": "-40%",
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 390,
+                    "factor": "×4,200%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "爆破",
+              "description": "使用如硝化甘油般的汗水引出爆破的熱度。 讓夥伴獲得正面效果。",
+              "effects": [
+                "提升技能命中率40% （7秒）",
+                "提升技能閃避機率60% （7秒）",
+                "體力×150%的範圍體力回復（每秒） （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "技能命中率提升",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "技能閃避率提升",
+                    "area": 350,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "體力持續恢復",
+                    "area": 350,
+                    "factor": "×150%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1654e-ba"
+        },
+        "th": {
+          "unitCode": "u1654e-ba",
+          "language": "th",
+          "name": "9★ เอ็กโพลชัน บาคุโก",
+          "displayName": "เอ็กโพลชัน บาคุโก",
+          "stats": {
+            "element": "ไฟ",
+            "mineral": "1930",
+            "type": "ปัญญา",
+            "attackRange": 440
+          },
+          "skills": [
+            {
+              "name": "ระเบิดฮาวิตเซอร์ คลัสเตอร์",
+              "description": "อาศัยแรงระเบิดจากสองมือหมุนตัวพุ่งเข้าหาศัตรูแล้วจุดระเบิดรุนแรงขึ้นจากฝ่ามือ สร้างผลลัพธ์ด้านลบให้ศัตรู",
+              "effects": [
+                "ยกเลิกผลลัพธ์บัฟของศัตรู",
+                "ลดการต้านทักษะของศัตรูในพื้นที่ 40% (3 วินาที)",
+                "สร้างความเสียหาย 4200% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 5,
+                "rows": [
+                  {
+                    "effect": "ล้างบัฟศัตรู",
+                    "area": 390,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "ต้านทานสกิลลดลง",
+                    "area": 390,
+                    "factor": "-40%",
+                    "durationSeconds": 3
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 390,
+                    "factor": "×4,200%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "เอ็กโพลชัน",
+              "description": "ใช้เหงื่อที่มีคุณสมบัติคล้ายไนโตร สร้างความร้อนจากการระเบิดขึ้นมา สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มอัตราความแม่นยำของทักษะ 40% (7 วินาที)",
+                "เพิ่มอัตราการหลบทักษะ 60% (7 วินาที)",
+                "ฟื้นฟูพลังชีวิตในพื้นที่ 150% ของพลังชีวิต (ต่อ 1 วินาที) (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1653_ba.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ความแม่นยำสกิลเพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+40%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "อัตราหลบสกิลเพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ฟื้นฟู HP ต่อเนื่อง",
+                    "area": 350,
+                    "factor": "×150%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1654e-ba"
+        }
+      }
+    },
+    "u1652e-al": {
+      "stats": {
+        "elementKey": "fire",
+        "mineral": 4680,
+        "typeKey": "STR",
+        "attackRange": 200,
+        "grade": 9,
+        "abilityCode": "ab236_colossus",
+        "abilityCode2": "ab701_team_2612"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1652e-al",
+          "language": "ja",
+          "name": "9★ ワン・フォー・オール オールマイト",
+          "displayName": "ワン・フォー・オール オールマイト",
+          "stats": {
+            "element": "火",
+            "mineral": "4680",
+            "type": "力",
+            "attackRange": 200
+          },
+          "skills": [
+            {
+              "name": "勝利のスタンディング",
+              "description": "拳を上げた状態でポーズを取る。 味方に良い効果を与える。",
+              "effects": [
+                "範囲バリア形成 (10秒)",
+                "体力300%アップ (10秒)",
+                "味方の持続デバフ解除 (10秒)",
+                "スキルダメージの300%を物理ダメージで反射 (10秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1651_al.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "範囲バリア形成（無敵）",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "体力アップ",
+                    "area": 400,
+                    "factor": "+300%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "味方の持続デバフ解除",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "物理ダメージ反射",
+                    "area": 400,
+                    "factor": "300%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "プルスウルトラ",
+              "description": "光を強く握りしめ、 力強いスマッシュを放つ。 敵に悪い効果を与える。",
+              "effects": [
+                "敵の無敵スキル解除",
+                "敵軍スタン (7秒)",
+                "敵軍のレンジャーを後方に移動させる",
+                "絶対命中（※スキル無効率や特定のスキル、アビリティ、才能、特化効果には発動しない場合があります）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1651_al.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "敵の無敵スキル解除",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "スタン",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "敵を後方に移動",
+                    "area": 500,
+                    "factor": "400点",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 500,
+                    "factor": "8%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1652e-al"
+        },
+        "en": {
+          "unitCode": "u1652e-al",
+          "language": "en",
+          "name": "9★ One For All All Might",
+          "displayName": "One For All All Might",
+          "stats": {
+            "element": "Fire",
+            "mineral": "4680",
+            "type": "Strength",
+            "attackRange": 200
+          },
+          "skills": [
+            {
+              "name": "Victory Pose",
+              "description": "Poses with a fist in the air. Good effects on allies.",
+              "effects": [
+                "Creates a shield over an area (10 sec)",
+                "HP +300% (10 sec)",
+                "Removes allies' debuffs (10 sec)",
+                "Reflects 300% of incoming skill damage as physical damage (10 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1651_al.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "Area Barrier (Invincibility)",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "HPUp",
+                    "area": 400,
+                    "factor": "+300%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "Continuous Debuff Removal",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "Reflect Physical Damage",
+                    "area": 400,
+                    "factor": "300%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Plus Ultra",
+              "description": "Tightly grips the light and unleashes a powerful smash. Bad effects on enemies.",
+              "effects": [
+                "Cancels enemy invincibility skills",
+                "Stuns enemies (7 sec)",
+                "Moves enemies to the back",
+                "Absolute Accuracy (- May not activate for Skill Cancel Rate and certain Skills, Abilities, Talents, or specialized effects)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1651_al.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "Cancel Enemy Invincibility",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Stun",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Push Back Enemies",
+                    "area": 500,
+                    "factor": "400pt",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 500,
+                    "factor": "8%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1652e-al"
+        },
+        "zh": {
+          "unitCode": "u1652e-al",
+          "language": "zh",
+          "name": "9★ 我為人人 歐爾麥特",
+          "displayName": "我為人人 歐爾麥特",
+          "stats": {
+            "element": "火",
+            "mineral": "4680",
+            "type": "力量",
+            "attackRange": 200
+          },
+          "skills": [
+            {
+              "name": "勝利站姿",
+              "description": "舉起拳頭擺出動作。 讓夥伴獲得正面效果。",
+              "effects": [
+                "為範圍內夥伴形成防護罩 （10秒）",
+                "提升體力300% （10秒）",
+                "解除夥伴的持續負面狀態 （10秒）",
+                "將所受技能傷害的300%反射為物理傷害 （10秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1651_al.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "範圍護盾（無敵）",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "體力提升",
+                    "area": 400,
+                    "factor": "+300%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "持續解除我方減益",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "反彈物理傷害",
+                    "area": 400,
+                    "factor": "300%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "超越極限",
+              "description": "緊握光輝， 使出強力的重擊。 對敵人產生負面效果。",
+              "effects": [
+                "解除敵人的無敵技能",
+                "電暈敵人 （7秒）",
+                "將敵人Ranger移動到後方",
+                "絕對命中（※對於技能無效機率、特定的技能、能力、才能和特化效果有可能不會發動）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1651_al.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵技能",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "暈眩",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "將敵人擊退",
+                    "area": 500,
+                    "factor": "400點",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 500,
+                    "factor": "8%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1652e-al"
+        },
+        "th": {
+          "unitCode": "u1652e-al",
+          "language": "th",
+          "name": "9★ วันฟอร์ออล ออลไมท์",
+          "displayName": "วันฟอร์ออล ออลไมท์",
+          "stats": {
+            "element": "ไฟ",
+            "mineral": "4680",
+            "type": "พละกำลัง",
+            "attackRange": 200
+          },
+          "skills": [
+            {
+              "name": "ท่ายืนแห่งชัยชนะ",
+              "description": "โพสท่าโดยชูกำปั้นขึ้นค้างไว้ สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "สร้างบาเรียในพื้นที่ (10 วินาที)",
+                "เพิ่มพลังชีวิต 300% (10 วินาที)",
+                "ยกเลิกผลลัพธ์ด้านลบแบบต่อเนื่องของพรรคพวก (10 วินาที)",
+                "สะท้อนความเสียหายทักษะที่ได้รับ 300% ด้วยความเสียหายทางกายภาพ (10 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1651_al.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "เกราะป้องกันพื้นที่ (อมตะ)",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "พลังชีวิตเพิ่มขึ้น",
+                    "area": 400,
+                    "factor": "+300%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "ล้างดีบัฟต่อเนื่อง",
+                    "area": 400,
+                    "factor": null,
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "สะท้อนดาเมจกายภาพ",
+                    "area": 400,
+                    "factor": "300%",
+                    "durationSeconds": 10
+                  }
+                ]
+              }
+            },
+            {
+              "name": "พลัส อัลตร้า",
+              "description": "กำแสงเอาไว้แน่นแล้วซัดหมัดสแมชอันทรงพลังออกไป สร้างผลลัพธ์ด้านลบให้ศัตรู",
+              "effects": [
+                "ยกเลิกทักษะอมตะของศัตรู",
+                "ทำให้ศัตรูชะงัก (7 วินาที)",
+                "เคลื่อนย้ายเรนเจอร์ศัตรูลงไปแนวหลัง",
+                "แม่นดั่งจับวาง(อาจไม่แสดงผลต่ออัตราต้านทักษะ รวมถึงทักษะ, ความสามารถ, พรสวรรค์, ผลลัพธ์เฉพาะทางที่กำหนด)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1651_al.png",
+              "details": {
+                "probability": 40,
+                "cooldownSeconds": 8,
+                "rows": [
+                  {
+                    "effect": "ยกเลิกอมตะศัตรู",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "สตัน",
+                    "area": 500,
+                    "factor": null,
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ผลักศัตรูไปด้านหลัง",
+                    "area": 500,
+                    "factor": "400pt",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 500,
+                    "factor": "8%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1652e-al"
+        }
+      }
+    },
+    "u1646e-jessica": {
+      "stats": {
+        "elementKey": "dark",
+        "mineral": 1630,
+        "typeKey": "AGI",
+        "attackRange": 450,
+        "grade": 9,
+        "abilityCode": "ab233_antifreeze",
+        "abilityCode2": "ab604_copyally2"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1646e-jessica",
+          "language": "ja",
+          "name": "9★ 高級旅館の女将 ジェシカ",
+          "displayName": "高級旅館の女将 ジェシカ",
+          "stats": {
+            "element": "闇",
+            "mineral": "1630",
+            "type": "敏捷",
+            "attackRange": 450
+          },
+          "skills": [
+            {
+              "name": "招き猫",
+              "description": "招き猫を呼び出して敵を攻撃し、悪い効果を与える",
+              "effects": [
+                "敵の無敵スキル解除",
+                "敵軍スタン (8秒)",
+                "攻撃力×4400%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "敵の無敵スキル解除",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "スタン",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 8
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 350,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "徴収",
+              "description": "そろばんでお金を数えながら、味方に良い効果を与える",
+              "effects": [
+                "スキル命中率50%アップ (10秒)",
+                "攻撃力350%アップ (10秒)",
+                "一部自軍のスキルクールタイムの初期化"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 10,
+                "rows": [
+                  {
+                    "effect": "スキル命中率アップ",
+                    "area": 350,
+                    "factor": "+50%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "攻撃力アップ",
+                    "area": 350,
+                    "factor": "+350%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "スキルクールタイム初期化",
+                    "area": 350,
+                    "factor": "80%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1646e-jessica"
+        },
+        "en": {
+          "unitCode": "u1646e-jessica",
+          "language": "en",
+          "name": "9★ Luxury Inn Mistress Jessica",
+          "displayName": "Luxury Inn Mistress Jessica",
+          "stats": {
+            "element": "Dark",
+            "mineral": "1630",
+            "type": "Agility",
+            "attackRange": 450
+          },
+          "skills": [
+            {
+              "name": "Manekineko",
+              "description": "Summons a Manekineko to attack. Bad effects on enemies.",
+              "effects": [
+                "Cancels enemy invincibility skills",
+                "Stuns enemies (8 sec)",
+                "ATK x 4400% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Cancel Enemy Invincibility",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Stun",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 8
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 350,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Levy",
+              "description": "Counts money on an abacus. Good effects on allies.",
+              "effects": [
+                "Skill Hit Rate +50% (10 sec)",
+                "ATK +350% (10 sec)",
+                "Resets the Skill cooldown of some allies."
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 10,
+                "rows": [
+                  {
+                    "effect": "Skill Hit RateUp",
+                    "area": 350,
+                    "factor": "+50%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "ATKUp",
+                    "area": 350,
+                    "factor": "+350%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "Reset Skill Cooldown",
+                    "area": 350,
+                    "factor": "80%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1646e-jessica"
+        },
+        "zh": {
+          "unitCode": "u1646e-jessica",
+          "language": "zh",
+          "name": "9★ 高級旅館老闆娘潔西卡",
+          "displayName": "高級旅館老闆娘潔西卡",
+          "stats": {
+            "element": "闇",
+            "mineral": "1630",
+            "type": "敏捷",
+            "attackRange": 450
+          },
+          "skills": [
+            {
+              "name": "招財貓",
+              "description": "召喚出招財貓來攻擊敵人，並產生負面效果。",
+              "effects": [
+                "解除敵人的無敵技能",
+                "電暈敵人 （8秒）",
+                "攻擊力×4400%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "解除敵方無敵技能",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "暈眩",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 8
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 350,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "徵收",
+              "description": "用算盤數錢，並讓夥伴獲得正面效果。",
+              "effects": [
+                "提升技能命中率50% （10秒）",
+                "提升攻擊力350% （10秒）",
+                "重置部分我方的技能冷卻時間"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 10,
+                "rows": [
+                  {
+                    "effect": "技能命中率提升",
+                    "area": 350,
+                    "factor": "+50%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "攻擊力提升",
+                    "area": 350,
+                    "factor": "+350%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "重置技能冷卻",
+                    "area": 350,
+                    "factor": "80%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1646e-jessica"
+        },
+        "th": {
+          "unitCode": "u1646e-jessica",
+          "language": "th",
+          "name": "9★ Jessica นายหญิงเรียวกังหรู",
+          "displayName": "Jessica นายหญิงเรียวกังหรู",
+          "stats": {
+            "element": "มืด",
+            "mineral": "1630",
+            "type": "ว่องไว",
+            "attackRange": 450
+          },
+          "skills": [
+            {
+              "name": "แมวกวัก",
+              "description": "เรียกแมวกวักออกมาเพื่อโจมตีศัตรู และสร้างผลลัพธ์ด้านลบ",
+              "effects": [
+                "ยกเลิกทักษะอมตะของศัตรู",
+                "ทำให้ศัตรูชะงัก (8 วินาที)",
+                "สร้างความเสียหาย 4400% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ยกเลิกอมตะศัตรู",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "สตัน",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 8
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 350,
+                    "factor": "×4,400%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "เรียกเก็บเงิน",
+              "description": "นับเงินด้วยลูกคิดพร้อมสร้าง ผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มอัตราความแม่นยำของทักษะ 50% (10 วินาที)",
+                "เพิ่มพลังโจมตี 350% (10 วินาที)",
+                "รีเซ็ตเวลารอทักษะของเรนเจอร์พรรคพวกส่วนหนึ่ง"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1645_jessica.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 10,
+                "rows": [
+                  {
+                    "effect": "ความแม่นยำสกิลเพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+50%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "พลังโจมตีเพิ่มขึ้น",
+                    "area": 350,
+                    "factor": "+350%",
+                    "durationSeconds": 10
+                  },
+                  {
+                    "effect": "รีเซ็ตคูลดาวน์สกิล",
+                    "area": 350,
+                    "factor": "80%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1646e-jessica"
+        }
+      }
+    },
+    "u1644e-sally": {
+      "stats": {
+        "elementKey": "fire",
+        "mineral": 1200,
+        "typeKey": "INT",
+        "attackRange": 280,
+        "grade": 9,
+        "abilityCode": "ab105_frozenheart",
+        "abilityCode2": "ab604_copyally"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1644e-sally",
+          "language": "ja",
+          "name": "9★ 高級湯呑 サリー",
+          "displayName": "高級湯呑 サリー",
+          "stats": {
+            "element": "火",
+            "mineral": "1200",
+            "type": "知能",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "ティーバッグ投げ",
+              "description": "ティーバッグを投げて敵を攻撃し、悪い効果を与える",
+              "effects": [
+                "敵軍スキル使用不可 (5秒)",
+                "範囲内の敵のスキル抵抗 30%ダウン (5秒)",
+                "攻撃力×3600%の範囲ダメージ"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "沈黙",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "スキル抵抗ダウン",
+                    "area": 350,
+                    "factor": "-30%",
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 350,
+                    "factor": "×3,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ミルクゲット",
+              "description": "自動販売機を蹴ってミルクを取り出し、味方に良い効果を与える",
+              "effects": [
+                "持続ダメージの解除",
+                "スキル発動率60%アップ (7秒)",
+                "スキル回避率60%アップ (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "毒解除",
+                    "area": 300,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "スキル発動率アップ",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "スキル回避率アップ",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1644e-sally"
+        },
+        "en": {
+          "unitCode": "u1644e-sally",
+          "language": "en",
+          "name": "9★ Fancy Teacup Sally",
+          "displayName": "Fancy Teacup Sally",
+          "stats": {
+            "element": "Fire",
+            "mineral": "1200",
+            "type": "Intelligence",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "Teabag Toss",
+              "description": "Tosses teabags to attack. Bad effects on enemies.",
+              "effects": [
+                "Makes enemy skills unusable (5 sec)",
+                "Enemy Skill Resistance -30% (5 sec)",
+                "ATK x 3600% Area Damage"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "Silence",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "Skill ResistDown",
+                    "area": 350,
+                    "factor": "-30%",
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 350,
+                    "factor": "×3,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Got Milk?",
+              "description": "Kicks a vending machine and gets milk. Good effects on allies.",
+              "effects": [
+                "Cancels continuous damage",
+                "Skill Use Rate +60%  (7 sec)",
+                "Skill Evade Rate +60% (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Cure Poison",
+                    "area": 300,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Skill Use RateUp",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Skill Evade RateUp",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1644e-sally"
+        },
+        "zh": {
+          "unitCode": "u1644e-sally",
+          "language": "zh",
+          "name": "9★ 高級茶杯莎莉",
+          "displayName": "高級茶杯莎莉",
+          "stats": {
+            "element": "火",
+            "mineral": "1200",
+            "type": "智慧",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "投擲茶包",
+              "description": "丟出茶包來攻擊敵人，並產生負面效果。",
+              "effects": [
+                "使敵人無法使用技能 （5秒）",
+                "使範圍內敵人的技能抗性減少30% （5秒）",
+                "攻擊力×3600%的範圍傷害"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "沉默",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "技能抗性降低",
+                    "area": 350,
+                    "factor": "-30%",
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 350,
+                    "factor": "×3,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "牛奶到手",
+              "description": "踢倒自動販賣機來取出牛奶，並讓夥伴獲得正面效果。",
+              "effects": [
+                "解除持續傷害",
+                "提升技能發動率60% （7秒）",
+                "提升技能閃避機率60% （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "解除中毒",
+                    "area": 300,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "技能發動率提升",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "技能閃避率提升",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1644e-sally"
+        },
+        "th": {
+          "unitCode": "u1644e-sally",
+          "language": "th",
+          "name": "9★ Sally ถ้วยชาหรูหรา",
+          "displayName": "Sally ถ้วยชาหรูหรา",
+          "stats": {
+            "element": "ไฟ",
+            "mineral": "1200",
+            "type": "ปัญญา",
+            "attackRange": 280
+          },
+          "skills": [
+            {
+              "name": "ขว้างถุงชา",
+              "description": "ขว้างถุงชาเพื่อโจมตีศัตรู และสร้างผลลัพธ์ด้านลบ",
+              "effects": [
+                "ห้ามศัตรูใช้ทักษะ (5 วินาที)",
+                "ลดการต้านทักษะของศัตรูในพื้นที่ 30% (5 วินาที)",
+                "สร้างความเสียหาย 3600% ของพลังโจมตีลงในพื้นที่"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "ใบ้",
+                    "area": 350,
+                    "factor": null,
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "ต้านทานสกิลลดลง",
+                    "area": 350,
+                    "factor": "-30%",
+                    "durationSeconds": 5
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 350,
+                    "factor": "×3,600%",
+                    "durationSeconds": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ได้รับนม",
+              "description": "เตะตู้ขายสินค้าอัตโนมัติเพื่อเอานมออกมา สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "ยกเลิกความเสียหายต่อเนื่อง",
+                "เพิ่มอัตราการใช้ทักษะ 60%  (7 วินาที)",
+                "เพิ่มอัตราการหลบทักษะ 60% (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1643_sally.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ล้างพิษ",
+                    "area": 300,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "โอกาสใช้สกิลเพิ่มขึ้น",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "อัตราหลบสกิลเพิ่มขึ้น",
+                    "area": 300,
+                    "factor": "+60%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1644e-sally"
+        }
+      }
+    },
+    "u1642e-crush": {
+      "stats": {
+        "elementKey": "fire",
+        "mineral": 1620,
+        "typeKey": "STR",
+        "attackRange": 40,
+        "grade": 9,
+        "abilityCode": "ab105_frozenheart",
+        "abilityCode2": "ab604_copyally"
+      },
+      "languages": {
+        "ja": {
+          "unitCode": "u1642e-crush",
+          "language": "ja",
+          "name": "9★ 清掃の神 クラッシュ",
+          "displayName": "清掃の神 クラッシュ",
+          "stats": {
+            "element": "火",
+            "mineral": "1620",
+            "type": "力",
+            "attackRange": 40
+          },
+          "skills": [
+            {
+              "name": "掃き掃除と拭き掃除",
+              "description": "周囲を素早く掃いて拭き、味方に良い効果を与える",
+              "effects": [
+                "体力300%アップ (7秒)",
+                "回避率30%アップ (7秒)",
+                "命中率30%アップ (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "体力アップ",
+                    "area": 310,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "回避率アップ",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "命中率アップ",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "水拭き掃除",
+              "description": "モップを洗ってバケツを投げ、敵を攻撃して悪い効果を与える",
+              "effects": [
+                "敵軍ノックバック効果",
+                "攻撃力×4000%の範囲ダメージ",
+                "敵の木属性を無属性に変更 (7秒)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "ノックバック",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "攻撃力範囲ダメージ",
+                    "area": 330,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "木属性に変更",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/ja/ranger/u1642e-crush"
+        },
+        "en": {
+          "unitCode": "u1642e-crush",
+          "language": "en",
+          "name": "9★ Cleaning God Crush",
+          "displayName": "Cleaning God Crush",
+          "stats": {
+            "element": "Fire",
+            "mineral": "1620",
+            "type": "Strength",
+            "attackRange": 40
+          },
+          "skills": [
+            {
+              "name": "Sweep & Wipe",
+              "description": "Quickly sweeps and wipes the area. Good effects on allies.",
+              "effects": [
+                "HP +300% (7 sec)",
+                "Evade Rate +30% (7 sec)",
+                "Hit Rate +30%  (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "HPUp",
+                    "area": 310,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Evade RateUp",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "Hit RateUp",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "Wet Wipe",
+              "description": "Washes the mop and throws a bucket to attack. Bad effects on enemies.",
+              "effects": [
+                "Enemy knockback",
+                "ATK x 4000% Area Damage",
+                "Changes Wood elemental enemies to None (7 sec)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "Knockback",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Area Damage",
+                    "area": 330,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "Change to Wood Element",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1642e-crush"
+        },
+        "zh": {
+          "unitCode": "u1642e-crush",
+          "language": "zh",
+          "name": "9★ 清潔之神克勞許",
+          "displayName": "清潔之神克勞許",
+          "stats": {
+            "element": "火",
+            "mineral": "1620",
+            "type": "力量",
+            "attackRange": 40
+          },
+          "skills": [
+            {
+              "name": "掃地與拖地",
+              "description": "在周圍迅速掃地與拖地，並讓夥伴獲得正面效果。",
+              "effects": [
+                "提升體力300% （7秒）",
+                "提升閃避機率30% （7秒）",
+                "提升命中率30% （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "體力提升",
+                    "area": 310,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "閃避率提升",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "命中率提升",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "濕拖清潔",
+              "description": "清洗拖把後丟出桶子來攻擊敵人，並產生負面效果。",
+              "effects": [
+                "產生擊退效果",
+                "攻擊力×4000%的範圍傷害",
+                "將木屬性敵人變為無屬性 （7秒）"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "擊退",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "範圍傷害",
+                    "area": 330,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "變更為木屬性",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/zh/ranger/u1642e-crush"
+        },
+        "th": {
+          "unitCode": "u1642e-crush",
+          "language": "th",
+          "name": "9★ ครัช เทพการทำความสะอาด",
+          "displayName": "ครัช เทพการทำความสะอาด",
+          "stats": {
+            "element": "ไฟ",
+            "mineral": "1620",
+            "type": "พละกำลัง",
+            "attackRange": 40
+          },
+          "skills": [
+            {
+              "name": "กวาดและถู",
+              "description": "กวาดและถูรอบๆ อย่างรวดเร็ว สร้างผลลัพธ์ด้านบวกให้แก่พรรคพวก",
+              "effects": [
+                "เพิ่มพลังชีวิต 300% (7 วินาที)",
+                "เพิ่มอัตราการหลบหลีก 30% (7 วินาที)",
+                "เพิ่มอัตราความแม่นยำ 30%  (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_sk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 12,
+                "rows": [
+                  {
+                    "effect": "พลังชีวิตเพิ่มขึ้น",
+                    "area": 310,
+                    "factor": "+300%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "อัตราหลบเพิ่มขึ้น",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  },
+                  {
+                    "effect": "ความแม่นยำเพิ่มขึ้น",
+                    "area": 310,
+                    "factor": "+30%",
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            },
+            {
+              "name": "ใช้น้ำถูพื้น",
+              "description": "ซักไม้ถูพื้นแล้วทุ่มถังน้ำ เพื่อโจมตีศัตรูและสร้างผลลัพธ์ด้านลบ",
+              "effects": [
+                "โจมตีทำให้ศัตรูกระเด็นถอยหลัง",
+                "สร้างความเสียหาย 4000% ของพลังโจมตีลงในพื้นที่",
+                "เปลี่ยนศัตรูธาตุไม้เป็นธาตุไร้ธาตุ (7 วินาที)"
+              ],
+              "iconUrl": "https://rangers.lerico.net/res/skill_icon/skill_icon_hsk1641_crush.png",
+              "details": {
+                "probability": 30,
+                "cooldownSeconds": 9,
+                "rows": [
+                  {
+                    "effect": "กระเด็น",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "ความเสียหายวงกว้าง",
+                    "area": 330,
+                    "factor": "×4,000%",
+                    "durationSeconds": null
+                  },
+                  {
+                    "effect": "เปลี่ยนเป็นธาตุไม้",
+                    "area": 330,
+                    "factor": null,
+                    "durationSeconds": 7
+                  }
+                ]
+              }
+            }
+          ],
+          "sourceUrl": "https://rangers.lerico.net/en/ranger/u1642e-crush"
+        }
+      }
+    }
+  }
+}

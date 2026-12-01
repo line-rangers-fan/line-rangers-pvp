@@ -75,20 +75,19 @@ def test_collector_rebuilds_only_derived_comparisons_then_revalidates():
 
 def test_pages_and_worker_publish_the_same_verified_nonzero_snapshot_contract():
     pages = read(".github/workflows/deploy-github-pages.yml")
-    worker = read(".github/workflows/sync-production-pvp.yml")
+    sync = read(".github/workflows/sync-production-pvp.yml")
+    deploy_worker = read(".github/workflows/deploy-original-community-production.yml")
     update = read(".github/workflows/update-character-usage.yml")
     policy = read("scripts/prepare_partial_collection_runtime.py")
 
     assert "python scripts/prepare_partial_collection_runtime.py" in pages
-    assert "python scripts/prepare_partial_collection_runtime.py" in worker
-    assert "Select current verified nonzero PvP snapshot for production" in worker
-    assert "PRODUCTION_PVP_SOURCE_SHA" in worker
-    assert ".sampled_players > 0" in worker
-    assert ".sampled_players <= 200" in worker
-    assert '.publication_mode == "partial_after_stale"' in worker
-    assert ".validated_publishable_sample == true" in worker
-    assert "newest verified full PvP snapshot" not in worker
-    assert "retain verified full snapshot" not in worker
+    assert "scripts/validate_public_comparisons.py docs/data/character_usage.json" in pages
+    assert "BOARD_OWNER_ACCESS_TOKEN|BOARD_OWNER_SUBJECT|BOARD_ANON_COOKIE_SECRET|CLOUDFLARE_.*TOKEN" in pages
+
+    assert "python scripts/update_community_characters.py" in sync
+    assert "python scripts/check_copy_discovery.py --local" in sync
+    assert "copy-LINE-" not in sync
+
     assert ".sampled_players > 0 and .sampled_players < 200" in update
     assert "return True, last_complete" in policy
     assert "len(players) <= 0" in policy
@@ -102,23 +101,16 @@ def test_pages_and_worker_publish_the_same_verified_nonzero_snapshot_contract():
     assert 'diagnostics["detail_team_mismatch_players"] += 1' in policy
     assert 'if not is_partial and any(diagnostics.get(key) for key in failure_keys)' in policy
 
-    assert "scripts/validate_public_comparisons.py docs/data/character_usage.json" in pages
-    assert "BOARD_OWNER_ACCESS_TOKEN|BOARD_OWNER_SUBJECT|BOARD_ANON_COOKIE_SECRET|CLOUDFLARE_.*TOKEN" in pages
-
-    assert "Existing production D1 could not be resolved." in worker
-    assert "Existing production R2 bucket could not be resolved." in worker
-    assert "scripts/validate_public_comparisons.py" in worker
-    assert "Apply pinned Next.js security patch when required" in worker
-    assert "next@16.3.8" in worker
-    assert "npm audit --omit=dev --audit-level=high" in worker
-    assert "wrangler d1 create" not in worker
-    assert "wrangler r2 bucket create" not in worker
+    assert "REPLACE_WITH_D1_DATABASE_ID" in deploy_worker
+    assert "wrangler@4 deploy --config worker/wrangler.toml" in deploy_worker
+    assert "wrangler d1 create" not in deploy_worker
+    assert "wrangler r2 bucket create" not in deploy_worker
 
 
 def test_production_visual_audit_accepts_the_same_nonzero_partial_contract():
     workflow = read(".github/workflows/production-visual-audit.yml")
-    assert workflow.count(".sampled_players > 0") >= 2
-    assert workflow.count(".sampled_players < 200") >= 2
-    assert workflow.count('.publication_mode == \"partial_after_stale\"') >= 2
-    assert "synchronized at 200/200" not in workflow
-    assert "same nonzero publishable sample" in workflow
+    assert "character_usage.json" in workflow
+    assert "boards/" in workflow
+    assert "community-board-entry-card" in workflow
+    assert "scrollWidth > window.innerWidth + 2" in workflow
+    assert "copy-LINE-" not in workflow

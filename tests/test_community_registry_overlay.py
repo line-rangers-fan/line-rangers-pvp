@@ -134,14 +134,11 @@ def test_cannot_publish_unsafe_registry_or_other_code(alteration):
 
 def test_sync_overlay_retains_pinned_code_and_preserves_pvp_when_board_source_is_unavailable():
     workflow = (Path(__file__).parents[1] / ".github/workflows/sync-production-pvp.yml").read_text()
-    assert "COPY_SOURCE_SHA" in workflow
-    assert "git -C copy-source merge-base --is-ancestor" in workflow
-    assert "git -C copy-source restore -- config/community-characters.json data/community-character-discovery.json" in workflow
-    assert "cp community-candidate/config/community-characters.json copy-source/config/community-characters.json" in workflow
-    assert "scripts/validate_community_registry_overlay.py" in workflow
-    assert "Verify live monthly topics and four-language metadata without board writes" in workflow
-    assert "api/community-topics?month=$month" in workflow
-    assert "rm -rf copy-source/public/pvp" in workflow
+    assert "scripts/update_community_characters.py" in workflow
+    assert "scripts/check_copy_discovery.py --local" in workflow
+    assert "docs/data/community_characters.json" in workflow
+    assert "docs/data/community_ranger_details.json" in workflow
+    assert "copy-LINE-" not in workflow
     assert "wrangler d1 create" not in workflow and "wrangler r2 bucket create" not in workflow
 
 

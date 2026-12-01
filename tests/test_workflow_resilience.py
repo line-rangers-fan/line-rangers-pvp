@@ -46,8 +46,8 @@ def test_collector_retries_publication_dispatch_before_failing():
     block = block.split("\n      - name:", 1)[0]
     assert "dispatch_workflow()" in block
     assert "for attempt in 1 2 3 4; do" in block
+    assert "scripts/update_community_characters.py" in workflow
     assert "deploy-github-pages.yml" in block
-    assert "sync-production-pvp.yml" in block
     assert "retrying in" in block
     assert "Unable to dispatch" in block
 

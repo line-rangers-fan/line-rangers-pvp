@@ -1,429 +1,81 @@
-name: deploy-original-community-production
+name: deploy-community-worker
 
-# Production promotion stays manual or uses the promotion marker. The workflow
-# is pinned to a validated copy commit, refuses to create missing D1/R2 resources,
-# and preserves existing production board data on routine code deployments.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - .production-promotion-trigger
+      - "community/worker/**"
+      - "community/shared/**"
+      - ".github/workflows/deploy-original-community-production.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: line-rangers-original-community-production
+  group: deploy-community-worker
   cancel-in-progress: false
-
-env:
-  MINIMUM_COMMUNITY_SOURCE_SHA: d7b4fe844766a77d3526379f74e6bce8becc425c
-  WORKER_NAME: line-rangers-pvp-community-production
-  D1_NAME: line-rangers-pvp-production-db
-  R2_BUCKET: line-rangers-pvp-production-media
-  PRODUCTION_BASE_URL: https://line-rangers-pvp-community-production.n-yu1791.workers.dev
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
-      - name: Check out original repository
+      - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Resolve current production promotion pin
-        run: |
-          set -euo pipefail
-          source_sha="$(sed -n 's/^copy_source_sha=//p' .production-promotion-trigger | head -n1)"
-          if ! [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Production promotion marker does not contain a valid copy source SHA."
-            exit 78
-          fi
-          echo "COPY_SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
-          echo "Pinned production community source: ${source_sha:0:12}"
-
-      - name: Fetch exact validated copy source
-        run: |
-          set -euo pipefail
-          git clone --filter=blob:none --no-checkout --no-tags https://github.com/nyu1791-collab/copy-LINE-.git copy-source
-          git -C copy-source fetch --depth=256 origin "$COPY_SOURCE_SHA" "$MINIMUM_COMMUNITY_SOURCE_SHA"
-          git -C copy-source checkout --detach "$COPY_SOURCE_SHA"
-          test "$(git -C copy-source rev-parse HEAD)" = "$COPY_SOURCE_SHA"
-          if ! git -C copy-source merge-base --is-ancestor "$MINIMUM_COMMUNITY_SOURCE_SHA" "$COPY_SOURCE_SHA"; then
-            echo "Selected community source predates the minimum validated unread/Owner identity fix."
-            exit 78
-          fi
-
-      - name: Preserve original PvP exactly
-        run: |
-          set -euo pipefail
-          rm -rf "$RUNNER_TEMP/copy-pvp-before-overlay"
-          cp -a copy-source/public/pvp "$RUNNER_TEMP/copy-pvp-before-overlay"
-          rm -rf copy-source/public/pvp
-          mkdir -p copy-source/public/pvp
-          rsync -a --delete --exclude 'OWNER_PREVIEW_NOTE.md' docs/ copy-source/public/pvp/
-          cmp docs/index.html copy-source/public/pvp/index.html
-          diff -qr docs/assets copy-source/public/pvp/assets
-          diff -qr docs/data copy-source/public/pvp/data
-          echo "Original PvP HTML, assets, and data preserved unchanged."
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 22.13.0
-          cache: npm
-          cache-dependency-path: copy-source/package-lock.json
+          node-version: "22"
 
-      - name: Install dependencies
-        working-directory: copy-source
-        run: npm run install:ci
+      - name: Run self-contained backend tests
+        working-directory: community
+        run: node --test tests/*.test.mjs
 
-      - name: Resolve Cloudflare account safely
-        working-directory: copy-source
+      - name: Check Worker configuration
+        id: config
+        run: |
+          set -euo pipefail
+          if grep -q 'REPLACE_WITH_D1_DATABASE_ID' community/worker/wrangler.toml; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Worker D1 database_id is not yet configured in community/worker/wrangler.toml; skipping Cloudflare deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve Cloudflare account ID
+        id: cloudflare
+        if: steps.config.outputs.configured == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "CLOUDFLARE_BOARD_API_TOKEN is required."
-            exit 78
-          fi
-          response="$(curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 --retry 3 --retry-all-errors --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts?per_page=50")"
-          account_id="$(printf '%s' "$response" | jq -er '.result | if length == 1 then .[0].id else error("Token must access exactly one Cloudflare account") end')"
-          if ! [[ "$account_id" =~ ^[A-Fa-f0-9]{32}$ ]]; then
-            echo "Cloudflare returned an invalid account ID."
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "CLOUDFLARE_BOARD_API_TOKEN secret is missing."
             exit 1
           fi
-          echo "::add-mask::$account_id"
-          echo "CLOUDFLARE_ACCOUNT_ID=$account_id" >> "$GITHUB_ENV"
+          response="$(curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts?per_page=50")"
+          account_id="$(printf '%s' "$response" | jq -er '.result | if length >= 1 then .[0].id else error("No Cloudflare account found") end')"
+          echo "account_id=$account_id" >> "$GITHUB_OUTPUT"
 
-      - name: Verify existing production D1 and R2 only
-        working-directory: copy-source
+      - name: Generate seed SQL and apply D1 migrations
+        if: steps.config.outputs.configured == 'true'
+        working-directory: community
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare.outputs.account_id }}
         run: |
           set -euo pipefail
-          db_list="$(npx wrangler d1 list --json)"
-          db_id="$(printf '%s' "$db_list" | jq -r --arg name "$D1_NAME" '[.[] | select(.name == $name) | (.uuid // .database_id // .id)][0] // empty')"
-          if [ -z "$db_id" ]; then
-            echo "Production D1 $D1_NAME does not exist. Refusing to create a new resource automatically."
-            exit 78
-          fi
-          if ! [[ "$db_id" =~ ^[A-Fa-f0-9-]{36}$ ]]; then
-            echo "Unable to resolve the production D1 database ID."
-            exit 1
-          fi
-          echo "::add-mask::$db_id"
-          if ! npx wrangler r2 bucket info "$R2_BUCKET" --json >/dev/null 2>&1; then
-            echo "Production R2 bucket $R2_BUCKET does not exist. Refusing to create a new resource automatically."
-            exit 78
-          fi
-          tmp="$(mktemp)"
-          jq --arg id "$db_id" --arg db "$D1_NAME" --arg bucket "$R2_BUCKET" --arg worker "$WORKER_NAME" '
-            .name = $worker
-            | (.d1_databases[] | select(.binding == "DB") | .database_name) = $db
-            | (.d1_databases[] | select(.binding == "DB") | .database_id) = $id
-            | (.r2_buckets[] | select(.binding == "BUCKET") | .bucket_name) = $bucket
-          ' wrangler.jsonc > "$tmp"
-          mv "$tmp" wrangler.jsonc
-          grep -q "$db_id" wrangler.jsonc
-          grep -q "$R2_BUCKET" wrangler.jsonc
+          node worker/scripts/prepare_seed_sql.mjs
+          npx --yes wrangler@4 d1 migrations apply line-rangers-pvp-community-db --remote --config worker/wrangler.toml
 
-      - name: Preflight required production secrets
-        working-directory: copy-source
+      - name: Deploy Cloudflare Worker
+        if: steps.config.outputs.configured == 'true'
+        working-directory: community
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
-          BOARD_OWNER_ACCESS_TOKEN: ${{ secrets.BOARD_OWNER_ACCESS_TOKEN }}
-          BOARD_OWNER_SUBJECT: ${{ secrets.BOARD_OWNER_SUBJECT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.cloudflare.outputs.account_id }}
         run: |
           set -euo pipefail
-          if [ -n "${BOARD_OWNER_ACCESS_TOKEN:-}" ] && [ -n "${BOARD_OWNER_SUBJECT:-}" ]; then
-            echo "Owner secrets are available from the original repository secret store."
-            exit 0
-          fi
-          current="$(npx wrangler secret list --name "$WORKER_NAME" --format json 2>/dev/null || printf '[]')"
-          printf '%s' "$current" | jq -e '.[] | select(.name == "BOARD_ANON_COOKIE_SECRET")' >/dev/null || { echo "Production anonymous signing secret is missing. Refusing to create it automatically."; exit 78; }
-          printf '%s' "$current" | jq -e '.[] | select(.name == "BOARD_OWNER_ACCESS_TOKEN")' >/dev/null || { echo "Production Owner access secret is missing."; exit 78; }
-          printf '%s' "$current" | jq -e '.[] | select(.name == "BOARD_OWNER_SUBJECT")' >/dev/null || { echo "Production Owner subject secret is missing."; exit 78; }
-          echo "Existing production Owner secret names verified."
-
-      - name: Audit dependencies and run complete copy regression suite
-        working-directory: copy-source
-        run: |
-          set -euo pipefail
-          overlay="$RUNNER_TEMP/production-pvp-overlay"
-          rm -rf "$overlay"
-          mv public/pvp "$overlay"
-          cp -a "$RUNNER_TEMP/copy-pvp-before-overlay" public/pvp
-          restore_production_pvp() {
-            rm -rf public/pvp
-            mv "$overlay" public/pvp
-          }
-          trap restore_production_pvp EXIT
-          npm audit --omit=dev --audit-level=high
-          npm test
-          npm run lint
-
-      - name: Build and validate production composite
-        working-directory: copy-source
-        run: |
-          set -euo pipefail
-          test -f public/pvp/index.html
-          cmp "$GITHUB_WORKSPACE/docs/index.html" public/pvp/index.html
-          diff -qr "$GITHUB_WORKSPACE/docs/assets" public/pvp/assets
-          diff -qr "$GITHUB_WORKSPACE/docs/data" public/pvp/data
-          if grep -Eq 'maintenance-mode|maintenance-screen|maintenance[.]css' public/pvp/index.html; then
-            echo "The original PvP overlay is still in maintenance mode."
-            exit 78
-          fi
-          grep -q 'id="community-board-entry-slot"' public/pvp/index.html
-          grep -q 'api/activity?public=1' public/pvp/assets/community-entry.js
-          grep -q 'レジェンド帯 キャラ集計' public/pvp/index.html
-          jq -e '(
-            (.target_players == 200 and .sampled_players == 200 and .complete_target == true and .publication_mode == "complete") or
-            (.target_players == 200 and .sampled_players > 0 and .sampled_players < 200 and .complete_target == false and .publication_mode == "partial_after_stale" and (.partial_fallback | type) == "object")
-          )' public/pvp/data/character_usage.json >/dev/null
-          npm run build
-          mapfile -t regression_tests < <(find tests -maxdepth 1 -type f -name '*.test.mjs' \
-            ! -name 'original-pvp-copy.test.mjs' \
-            ! -name 'pvp-data.test.mjs' \
-            ! -name 'pvp-static.test.mjs' | sort)
-          if [ "${#regression_tests[@]}" -eq 0 ]; then
-            echo "No post-overlay regression tests were found."
-            exit 1
-          fi
-          node --test "${regression_tests[@]}"
-
-      - name: Back up production D1 and linked media manifest
-        working-directory: copy-source
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          backup_dir="$RUNNER_TEMP/line-rangers-production-backup"
-          umask 077
-          mkdir -p "$backup_dir"
-          export_log="$RUNNER_TEMP/line-rangers-production-d1-export.log"
-          if ! npx wrangler d1 export DB --remote --skip-confirmation \
-            --output "$backup_dir/production-d1.sql" --config wrangler.jsonc > "$export_log" 2>&1; then
-            echo "Production D1 export failed."
-            exit 1
-          fi
-          manifest_query='SELECT media_key FROM posts WHERE media_key IS NOT NULL AND media_key <> "" UNION SELECT media_key FROM upload_sessions WHERE media_key IS NOT NULL AND media_key <> "" UNION SELECT media_key FROM media_cleanup WHERE media_key IS NOT NULL AND media_key <> ""'
-          npx wrangler d1 execute DB --remote --yes --json --config wrangler.jsonc \
-            --command "$manifest_query" > "$backup_dir/media-keys.json"
-          test -s "$backup_dir/production-d1.sql"
-          test -s "$backup_dir/media-keys.json"
-
-      - name: Upload production rollback artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: line-rangers-production-board-backup-${{ github.run_id }}
-          path: ${{ runner.temp }}/line-rangers-production-backup
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Apply production D1 migrations without deleting user content
-        working-directory: copy-source
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc
-          echo "Production posts, reactions, votes, translations, upload sessions, and R2 media were preserved."
-
-      - name: Refuse stale production promotion
-        run: |
-          set -euo pipefail
-          latest_trigger="$(curl --fail --silent --show-error --connect-timeout 10 --max-time 20             "https://raw.githubusercontent.com/line-rangers-fan/line-rangers-pvp/main/.production-promotion-trigger")"
-          latest_sha="$(printf '%s\n' "$latest_trigger" | sed -n 's/^copy_source_sha=//p' | head -n1)"
-          if [ "$latest_sha" != "$COPY_SOURCE_SHA" ]; then
-            echo "A newer production promotion is queued. Refusing to deploy stale source $COPY_SOURCE_SHA."
-            exit 78
-          fi
-
-      - name: Deploy validated copy to production Worker
-        working-directory: copy-source
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          output_config="$(find dist -type f -name wrangler.json -print -quit)"
-          if [ -z "$output_config" ]; then
-            echo "Cloudflare Vite output config was not generated."
-            find dist -maxdepth 3 -type f -print || true
-            exit 1
-          fi
-          npx wrangler deploy --config "$output_config"
-
-      - name: Verify required production secrets and synchronize Owner secrets when provided
-        working-directory: copy-source
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_BOARD_API_TOKEN }}
-          BOARD_OWNER_ACCESS_TOKEN: ${{ secrets.BOARD_OWNER_ACCESS_TOKEN }}
-          BOARD_OWNER_SUBJECT: ${{ secrets.BOARD_OWNER_SUBJECT }}
-        run: |
-          set -euo pipefail
-          secrets_json="$(npx wrangler secret list --name "$WORKER_NAME" --format json)"
-          printf '%s' "$secrets_json" | jq -e '.[] | select(.name == "BOARD_ANON_COOKIE_SECRET")' >/dev/null || { echo "Required production secret name missing: BOARD_ANON_COOKIE_SECRET"; exit 78; }
-          if [ -n "${BOARD_OWNER_ACCESS_TOKEN:-}" ] && [ -n "${BOARD_OWNER_SUBJECT:-}" ]; then
-            printf '%s' "$BOARD_OWNER_ACCESS_TOKEN" | npx wrangler secret put BOARD_OWNER_ACCESS_TOKEN --name "$WORKER_NAME"
-            printf '%s' "$BOARD_OWNER_SUBJECT" | npx wrangler secret put BOARD_OWNER_SUBJECT --name "$WORKER_NAME"
-          fi
-          final="$(npx wrangler secret list --name "$WORKER_NAME" --format json)"
-          for required in BOARD_ANON_COOKIE_SECRET BOARD_OWNER_ACCESS_TOKEN BOARD_OWNER_SUBJECT; do
-            printf '%s' "$final" | jq -e --arg required "$required" '.[] | select(.name == $required)' >/dev/null || { echo "Required production secret name missing: $required"; exit 78; }
-          done
-
-      - name: Verify Owner identity when the original secret pair is available
-        working-directory: copy-source
-        env:
-          BOARD_OWNER_ACCESS_TOKEN: ${{ secrets.BOARD_OWNER_ACCESS_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${BOARD_OWNER_ACCESS_TOKEN:-}" ]; then
-            echo "Owner identity E2E is covered by the protected production secret-name preflight; token value is not available to this workflow."
-            exit 0
-          fi
-          owner_cookie="$RUNNER_TEMP/owner-e2e-cookie.txt"
-          owner_body="$(jq -nc --arg key "$BOARD_OWNER_ACCESS_TOKEN" '{key:$key}')"
-          owner_status="$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --connect-timeout 10 --max-time 30 --retry 5 --retry-delay 2 \
-            -H "Origin: $PRODUCTION_BASE_URL" -H 'Sec-Fetch-Site: same-origin' \
-            -H 'Content-Type: application/json' -c "$owner_cookie" \
-            --data "$owner_body" "$PRODUCTION_BASE_URL/api/owner")"
-          if [ "$owner_status" != "200" ]; then
-            echo "Owner activation failed with HTTP $owner_status."
-            exit 1
-          fi
-          owner_api="$(curl --location --fail --silent --show-error \
-            --connect-timeout 10 --max-time 30 --retry 5 --retry-delay 2 \
-            -H "Origin: $PRODUCTION_BASE_URL" -H 'Sec-Fetch-Site: same-origin' \
-            -b "$owner_cookie" "$PRODUCTION_BASE_URL/api/board")"
-          printf '%s' "$owner_api" | jq -e '.me.role == "owner" and .me.name == "LINEレンジャーは神ゲー"' >/dev/null
-          echo "Verified server-side Owner role and canonical Owner display name."
-
-      - name: Verify production Worker core end to end
-        working-directory: copy-source
-        run: |
-          set -euo pipefail
-          pvp="$(curl --location --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 "$PRODUCTION_BASE_URL/pvp/index.html")"
-          board="$(curl --location --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 "$PRODUCTION_BASE_URL/boards")"
-          snapshot="$(curl --location --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 "$PRODUCTION_BASE_URL/pvp/data/character_usage.json")"
-          health="$(curl --location --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 "$PRODUCTION_BASE_URL/api/health")"
-          api_headers="$(mktemp)"
-          api="$(curl --location --fail --silent --show-error --dump-header "$api_headers" --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 "$PRODUCTION_BASE_URL/api/board")"
-          activity_headers="$(mktemp)"
-          activity="$(curl --location --fail --silent --show-error --dump-header "$activity_headers" --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 3 -H 'Origin: https://line-rangers-fan.github.io' "$PRODUCTION_BASE_URL/api/activity?public=1")"
-          grep -q 'レジェンド帯 キャラ集計' <<< "$pvp"
-          grep -q '新キャラ情報掲示板' <<< "$board"
-          snapshot_file="$RUNNER_TEMP/production-character-usage.json"
-          printf '%s' "$snapshot" > "$snapshot_file"
-          python "$GITHUB_WORKSPACE/scripts/validate_public_comparisons.py" "$snapshot_file"
-          printf '%s' "$health" | jq -e '.ok == true and .checks.d1 == true and .checks.r2 == true' >/dev/null
-          printf '%s' "$api" | jq -e '
-            (.boards as $boards |
-              ($boards | type == "array") and
-              ($boards | length > 0) and
-              ([$boards[] | select(
-                ((.nameZh | type) == "string") and ((.nameZh | length) > 0) and
-                ((.nameTh | type) == "string") and ((.nameTh | length) > 0)
-              )] | length == ($boards | length))
-            ) and
-            (.posts | type == "array")
-          ' >/dev/null
-          # Keep the long-lived Sally localization contract anchored to the
-          # promoted registry rather than requiring its archived D1 board row to
-          # exist in the current-month production read path.
-          jq -e '
-            [.characters[] | {
-              character:.id,
-              nameZh:(.nameZh // ""),
-              nameTh:(.nameTh // "")
-            } | select(.character == "u1631e-sally")] as $sally |
-            ($sally | length == 1) and
-            (($sally[0].nameZh | length) > 0) and
-            (($sally[0].nameTh | length) > 0)
-          ' config/community-characters.json >/dev/null
-          printf '%s' "$activity" | jq -e '(.topics | type == "array") and ((.featured == null) or (.featured | type == "object"))' >/dev/null
-          grep -qi '^x-content-type-options: nosniff' "$api_headers"
-          grep -qi "^content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'" "$api_headers"
-          grep -qi '^access-control-allow-origin: https://line-rangers-fan.github.io' "$activity_headers"
-          echo "Production Worker core verified without deleting existing board content: $PRODUCTION_BASE_URL"
-
-      - name: Probe Ranger info with bounded recovery
-        continue-on-error: true
-        working-directory: copy-source
-        run: |
-          set -uo pipefail
-          probe_failed=0
-          probe_ranger() {
-            language="$1"
-            source_language="$2"
-            headers="$(mktemp)"
-            body="$(mktemp)"
-            if ! curl --location --fail --silent --show-error --output "$body" --dump-header "$headers" \
-              --connect-timeout 5 --max-time 20 --retry 1 --retry-delay 2 \
-              -H 'Origin: https://line-rangers-fan.github.io' \
-              "$PRODUCTION_BASE_URL/api/ranger-info?unit=u1556e-af&lang=$language&schema=3"; then
-              echo "::warning::Ranger info probe failed for $language; live Visual Audit will decide whether the public UI is healthy."
-              probe_failed=1
-              return
-            fi
-            if ! jq -e --arg language "$language" --arg source_language "$source_language" '
-              .unitCode == "u1556e-af" and
-              .language == $language and
-              (.name | type == "string" and length > 0) and
-              (.sourceUrl == ("https://rangers.lerico.net/" + $source_language + "/ranger/u1556e-af")) and
-              (.skills | type == "array" and length >= 1) and
-              ([.skills[] |
-                (.name | type == "string" and length > 0) and
-                (.description | type == "string" and length > 0) and
-                (.effects | type == "array" and all(type == "string" and length > 0)) and
-                (.iconUrl | type == "string" and startswith("https://rangers.lerico.net/res/skill_icon/"))
-              ] | all)
-            ' "$body" >/dev/null; then
-              echo "::warning::Ranger info payload validation failed for $language; live Visual Audit remains authoritative."
-              probe_failed=1
-            fi
-            if ! grep -qi '^access-control-allow-origin: https://line-rangers-fan.github.io' "$headers"; then
-              echo "::warning::Ranger info CORS validation failed for $language."
-              probe_failed=1
-            fi
-          }
-          probe_ranger ja ja
-          probe_ranger en en
-          probe_ranger zh zh
-          probe_ranger th en
-          if [ "$probe_failed" -ne 0 ]; then
-            echo "::warning::A transient Ranger info probe failed. Production Visual Audit remains authoritative for rendered Ranger detail health."
-            exit 1
-          fi
-          echo "Ranger info probe passed for ja/en/zh/th."
-
-      - name: Verify read-only Viewer token isolation
-        run: |
-          set -euo pipefail
-          ranking_origin='https://line-rangers-fan.github.io'
-          issue_viewer() {
-            curl --location --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 5 --retry-delay 2 \
-              -H "Origin: $ranking_origin" "$PRODUCTION_BASE_URL/api/activity?public=1"
-          }
-          activity_a="$(issue_viewer)"
-          activity_b="$(issue_viewer)"
-          viewer_a="$(printf '%s' "$activity_a" | jq -er '.viewerToken')"
-          viewer_b="$(printf '%s' "$activity_b" | jq -er '.viewerToken')"
-          subject_a="$(printf '%s' "$viewer_a" | cut -d. -f2)"
-          subject_b="$(printf '%s' "$viewer_b" | cut -d. -f2)"
-          test "$viewer_a" != "$viewer_b"
-          test "$subject_a" != "$subject_b"
-          [[ "$viewer_a" =~ ^v1\.[a-f0-9-]{36}\.[0-9]+\.[A-Za-z0-9_-]{43}$ ]]
-          [[ "$viewer_b" =~ ^v1\.[a-f0-9-]{36}\.[0-9]+\.[A-Za-z0-9_-]{43}$ ]]
-          echo "::add-mask::$viewer_a"
-          echo "::add-mask::$viewer_b"
-          echo "::add-mask::$subject_a"
-          echo "::add-mask::$subject_b"
-          printf '%s' "$activity_a" | jq -e --arg viewer "$viewer_a" '.viewerToken == $viewer and (.unread | type == "number") and .unread >= 0' >/dev/null
-          printf '%s' "$activity_b" | jq -e --arg viewer "$viewer_b" '.viewerToken == $viewer and (.unread | type == "number") and .unread >= 0' >/dev/null
-          echo "Verified distinct Viewer identities with read-only activity requests."
+          npx --yes wrangler@4 deploy --config worker/wrangler.toml

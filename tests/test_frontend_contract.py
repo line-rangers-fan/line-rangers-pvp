@@ -247,8 +247,7 @@ def test_static_rank_period_matches_the_javascript_default():
         f"blob {len(style_bytes)}\0".encode() + style_bytes
     ).hexdigest()[:12]
     assert f'<link rel="stylesheet" href="./assets/style.css?v={style_blob}">' in page
-    assert "app.js?v=$GITHUB_SHA" in pages_workflow
-    assert "community-entry.js?v=$GITHUB_SHA" in pages_workflow
+    assert 'sha = os.environ["GITHUB_SHA"]' in pages_workflow
     assert "git hash-object docs/assets/community-entry.js" in pages_workflow
     assert "community-entry.js?v=20260918-viewer-1" not in pages_workflow
     assert "source_sha: ${{ steps.snapshot.outputs.source_sha }}" in pages_workflow
@@ -278,9 +277,9 @@ def test_public_language_switcher_supports_japanese_english_chinese_and_thai():
         assert f'if (browser.startsWith("{unsupported_prefix}"))' not in app
     assert 'const COMMUNITY_ENTRY_LANGUAGES = Object.freeze(["ja", "en", "zh", "th"]);' in community
     for supported in ("zh", "th"):
-        assert f"  {supported}: Object.freeze(" in community
+        assert f"  {supported}: {{" in community
     for unsupported in ("id", "vi", "ko"):
-        assert f"  {unsupported}: Object.freeze(" not in community
+        assert f"  {unsupported}: {{" not in community
 
 
 def test_english_mode_updates_metadata_accessibility_and_board_navigation():
@@ -295,11 +294,10 @@ def test_english_mode_updates_metadata_accessibility_and_board_navigation():
     assert 'periodOptions.setAttribute("aria-label", tr.rankPeriodOptionsAria)' in app
     assert 'document.documentElement.lang = state.language;' in app
 
-    assert 'url.searchParams.set("lang", COMMUNITY_ENTRY_LANGUAGES.includes(communityEntryLanguage) ? communityEntryLanguage : "en")' in community
-    assert 'function rememberCommunityHref(element, rawUrl)' in community
-    assert 'element.dataset.communityHref = url.href' in community
-    assert 'slot.querySelectorAll("[data-community-href]")' in community
-    assert 'COMMUNITY_ENTRY_I18N[communityEntryLanguage]?.[key] ?? COMMUNITY_ENTRY_I18N.en[key] ?? key' in community
+    assert 'qs.set("lang", communityEntryLanguage);' in community
+    assert 'btn.getAttribute("data-language")' in community
+    assert "if (lastRenderedState) renderEntryWidget(lastRenderedState);" in community
+    assert "COMMUNITY_ENTRY_COPY[communityEntryLanguage] || COMMUNITY_ENTRY_COPY.ja" in community
 
 
 def test_mobile_heading_wraps_inside_the_viewport():

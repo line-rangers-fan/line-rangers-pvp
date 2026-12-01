@@ -2,14 +2,13 @@
 
 LINE Rangers Handbook の PvP Tracker を参照し、レジェンド帯の防衛チームを集計する非公式ファンサイトです。
 
-## 掲示板の公開先と新キャラ監査
+## 掲示板の公開先と新キャラ自動更新
 
 - 集計: https://line-rangers-fan.github.io/line-rangers-pvp/
 - 掲示板: https://line-rangers-fan.github.io/line-rangers-pvp/boards/
-- 掲示板画面はGitHub Pagesで公開し、投稿・投票・メディア保存には既存のCloudflare WorkerとD1/R2を使用します。第三者Cookieを必要としない署名付き匿名IDで接続します。運営ログインは既存のHttpOnly Cookieで保護した管理画面を使用します。
-- 日本時間の偶数月は追加順の先頭2体、奇数月は先頭1体を選びます。公式のリリース告知・カタログ・名前・スキル・画像と3回の観測を確認して自動登録し、取得失敗時は次回に再試行します。過去の掲示板IDと投稿は維持します。
-- 掲示板の新キャラ確認に200人固定の制約は設けません。199人などの有効な部分集計でも、公式データに基づく確認を続けます。
-- `.production-promotion-trigger` の `copy_source_sha` にWorkerとPagesのコードを固定します。検証済みの掲示板画面を `docs/boards/` に含め、現在の `/docs` 公開方式でも集計更新時に掲示板を維持します。公開ワークフローは設定済みのPages方式を確認し、署名付きAPIと画面の整合性を検査します。
+- 掲示板は `docs/boards/`（フロントエンド）と `community/`（バックエンド）の完全リポジトリ内構成で動作します。ローカルでは追加ツール不要で `node community/server/index.mjs`（Node組み込みSQLite）で即時起動し、本番運用では `community/worker/` を新規Cloudflare Workers + D1/R2へそのままデプロイできます（旧 `copy-LINE-` 外部リポジトリや失われた旧パスワードには依存しません）。
+- 新キャラは `scripts/update_community_characters.py` が公式リリースお知らせ（`notice2.line.me`）・LINE Rangers Handbook（`rangers.lerico.net`）・PvP使用率データを突合して毎時/定時で自動検出し、`docs/data/community_characters.json` と `docs/data/community_ranger_details.json`（4言語・スキル詳細）を更新します。2026-09・2026-10 の公開済み投稿・投票・メディアは `docs/data/community_archive_seed.json` および `docs/boards/seed-media/` に保全され、月を跨いでも維持されます。
+- 運営ログインは署名付きトークン＋オーナーパスコード方式（ローカル自動生成または新Cloudflare Secret `BOARD_OWNER_ACCESS_TOKEN`）で保護されており、投稿のピン留め・バッジ付与・削除を行えます。
 
 ## 仕様
 - データ取得元: https://rangers.lerico.net/ja/pvp-tracker の公開PvP API
@@ -29,9 +28,12 @@ LINE Rangers Handbook の PvP Tracker を参照し、レジェンド帯の防衛
 
 ## 自動更新の構成
 
-- `.github/workflows/update-character-usage.yml`: 品質テスト、集計、正常データの保存、Pages公開
-- `.github/workflows/watch-character-usage.yml`: 更新時刻と完全取得（200/200人・取得エラー0）を独立確認し、異常時に主集計を再起動
+- `.github/workflows/update-character-usage.yml`: 品質テスト、集計、新キャラ掲示板データ更新（`scripts/update_community_characters.py`）、正常データの保存、Pages公開
+- `.github/workflows/sync-production-pvp.yml`: 1日2回の新キャラ・4言語メタデータ同期と異常検知
+- `.github/workflows/deploy-original-community-production.yml`: `community/worker/` 用 Cloudflare Workers + D1/R2 デプロイ
+- `.github/workflows/watch-character-usage.yml`: 更新時刻・完全取得（200/200人・取得エラー0）・掲示板鮮度を独立確認し、異常時に主集計を再起動
 - `.github/workflows/guard-collection-incidents.yml`: 連続失敗を重複なくIssue化し、正常な200人集計で復旧を記録
+- `scripts/update_community_characters.py`: 公式お知らせ・Lericoカタログからの月別新キャラ・スキル詳細自動更新
 - `scripts/check_data_freshness.py`: 両ワークフローで共用する鮮度判定
 - `scripts/cache_character_images.py`: 新キャラを含む正規PNGを安全に自動保存し、取得できない画像は次回へ持ち越します。保存済み画像も毎回8件ずつ巡回確認し、同じURLの画像が正規版へ更新された場合は自動で差し替え、確認・更新・取得不能の件数を記録します。
 - `docs/data/character_usage_history.json`: 集計成功時だけ追加される軽量履歴

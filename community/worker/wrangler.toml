@@ -1,0 +1,25 @@
+name = "line-rangers-pvp-community-v2"
+main = "index.mjs"
+compatibility_date = "2026-09-15"
+workers_dev = true
+
+[vars]
+BOARD_OWNER_NAME = "LINEレンジャーは神ゲー"
+GITHUB_PAGES_DATA_URL = "https://line-rangers-fan.github.io/line-rangers-pvp/data"
+
+[triggers]
+crons = ["17 * * * *"]
+
+# Create with:
+#   npx wrangler d1 create line-rangers-pvp-community-db
+#   npx wrangler r2 bucket create line-rangers-pvp-community-media
+# And fill database_id below before `npx wrangler deploy`:
+[[d1_databases]]
+binding = "DB"
+database_name = "line-rangers-pvp-community-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "line-rangers-pvp-community-media"

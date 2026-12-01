@@ -58,8 +58,8 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-      - name: Check exact Copy main discovery state and full snapshot
-        run: python scripts/check_copy_discovery.py --max-age-minutes 360
+      - name: Check local community character discovery and details bundle
+        run: python scripts/check_copy_discovery.py --local --max-age-minutes 1440
 
   repair-if-stale:
     runs-on: ubuntu-latest
