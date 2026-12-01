@@ -206,18 +206,46 @@ async function fetchRangerSkills(unitCode) {
 
 let activeLoadSeq = 0;
 
-async function loadBoard() {
+async function loadBoard({ switchView = false } = {}) {
   const reqSeq = ++activeLoadSeq;
   state.error = "";
   state.newPostsCount = 0;
 
-  const cached = !state.data ? readCachedBoardSnapshot(state.month, state.board) : null;
-  if (cached) {
+  const cached = !state.data || switchView ? readCachedBoardSnapshot(state.month, state.board) : null;
+  if (cached && cached.month === (state.month || cached.month)) {
     state.data = cached;
+    state.month = cached.month;
+    state.board = cached.board;
     state.loading = false;
     const cachedMeta = cached.boards?.find((b) => b.id === cached.board);
     if (cachedMeta) void fetchRangerSkills(cachedMeta.character);
     render();
+  } else if (switchView && state.data) {
+    const sameMonth = !state.month || state.month === state.data.month;
+    if (sameMonth && state.board) {
+      state.data = { ...state.data, board: state.board, posts: [], poll: [], loadingPosts: true };
+      const swMeta = state.data.boards?.find((b) => b.id === state.board);
+      if (swMeta) void fetchRangerSkills(swMeta.character);
+      render();
+    } else {
+      void buildStaticBoardState({
+        month: state.month,
+        board: state.board,
+        sort: state.sort,
+        includeArchive: false,
+      })
+        .then((preview) => {
+          if (reqSeq !== activeLoadSeq) return;
+          state.data = { ...preview, staticReadOnly: false, loadingPosts: true };
+          state.month = preview.month;
+          state.board = preview.board;
+          state.loading = false;
+          const pMeta = preview.boards?.find((b) => b.id === preview.board);
+          if (pMeta) void fetchRangerSkills(pMeta.character);
+          render();
+        })
+        .catch(() => {});
+    }
   } else if (!state.data) {
     state.loading = true;
     render();
@@ -1395,7 +1423,7 @@ function render() {
             state.offset = 0;
             state.replyTo = null;
             state.repliesMap.clear();
-            void loadBoard();
+            void loadBoard({ switchView: true });
           },
         },
         months.map((m) =>
@@ -1426,6 +1454,28 @@ function render() {
           b.pvpRank && b.adoptionRate !== null && b.adoptionRate !== undefined
             ? txt.pvpRankBadge.replace("{rank}", String(b.pvpRank)).replace("{rate}", String(b.adoptionRate))
             : null;
+        const elemNames = {
+          fire: { ja: "火", en: "Fire", zh: "火", th: "ไฟ" },
+          water: { ja: "水", en: "Water", zh: "水", th: "น้ำ" },
+          tree: { ja: "木", en: "Wood", zh: "木", th: "ไม้" },
+          wood: { ja: "木", en: "Wood", zh: "木", th: "ไม้" },
+          light: { ja: "光", en: "Light", zh: "光", th: "แสง" },
+          dark: { ja: "闇", en: "Dark", zh: "闇", th: "มืด" },
+        };
+        const typeNames = {
+          STR: { ja: "力", en: "STR", zh: "力", th: "พละ" },
+          AGI: { ja: "敏捷", en: "AGI", zh: "敏捷", th: "ว่อง" },
+          INT: { ja: "知能", en: "INT", zh: "智", th: "ปัญ" },
+        };
+        const fallbackSub =
+          !badgeTxt && (b.element || b.unitCategoryType)
+            ? `★${b.grade || 9} · ${[
+                elemNames[String(b.element || "").toLowerCase()]?.[state.lang] || "",
+                typeNames[String(b.unitCategoryType || "").toUpperCase()]?.[state.lang] || "",
+              ]
+                .filter(Boolean)
+                .join(" / ")}`
+            : null;
         return el(
           "button",
           {
@@ -1439,14 +1489,18 @@ function render() {
               state.offset = 0;
               state.replyTo = null;
               state.repliesMap.clear();
-              void loadBoard();
+              void loadBoard({ switchView: true });
             },
           },
           [
             el("img", { src: b.image, alt: localizedCharName(b, state.lang), width: 64, height: 74, loading: "lazy" }),
             el("div", { className: "char-card-copy" }, [
               el("span", { className: "char-card-name", textContent: localizedCharName(b, state.lang) }),
-              badgeTxt ? el("span", { className: "char-card-meta", textContent: badgeTxt }) : null,
+              badgeTxt
+                ? el("span", { className: "char-card-meta", textContent: badgeTxt })
+                : fallbackSub
+                  ? el("span", { className: "char-card-meta is-muted", textContent: fallbackSub })
+                  : null,
             ]),
           ],
         );
@@ -1561,7 +1615,9 @@ function render() {
   }
 
   if (!data.posts?.length) {
-    shell.appendChild(el("div", { className: "empty-box", textContent: txt.empty }));
+    shell.appendChild(
+      el("div", { className: "empty-box", textContent: data.loadingPosts ? txt.loading : txt.empty }),
+    );
   } else {
     shell.appendChild(
       el(

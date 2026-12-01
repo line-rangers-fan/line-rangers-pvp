@@ -246,26 +246,32 @@ export async function handleApiRequest(request, ctx) {
   const ownerName = String(env.BOARD_OWNER_NAME || "LINEレンジャーは神ゲー");
   const cookies = parseCookies(request.headers.get("cookie"));
 
-  async function resolveSession({ readOnly = false } = {}) {
+  async function resolveTokenClaims() {
     const headerViewer = request.headers.get("x-lr-viewer");
     const queryViewer = url.searchParams.get("viewer");
     const cookieViewer = cookies.lr_viewer;
-    let verified =
+    const verified =
       (await verifyViewerToken(secret, headerViewer)) ||
       (await verifyViewerToken(secret, queryViewer)) ||
       (await verifyViewerToken(secret, cookieViewer));
-    let freshToken = null;
-    let hasToken = Boolean(verified);
-    if (!verified) {
-      const uid = crypto.randomUUID();
-      freshToken = await issueViewerToken(secret, uid);
-      verified = { userId: uid, issuedAt: Date.now() };
-    }
     const headerOwner = request.headers.get("x-lr-owner");
     const cookieOwner = cookies.lr_owner;
     const isOwner =
       (await verifyOwnerToken(secret, headerOwner)) ||
       (await verifyOwnerToken(secret, cookieOwner));
+    return { verified, isOwner };
+  }
+
+  async function resolveSession({ readOnly = false, claims = null } = {}) {
+    const resolvedClaims = claims || (await resolveTokenClaims());
+    let { verified, isOwner } = resolvedClaims;
+    let freshToken = null;
+    const hasToken = Boolean(verified);
+    if (!verified) {
+      const uid = crypto.randomUUID();
+      freshToken = await issueViewerToken(secret, uid);
+      verified = { userId: uid, issuedAt: Date.now() };
+    }
     if (readOnly) {
       const existingRow = hasToken && store.getUserById ? await store.getUserById(verified.userId) : null;
       const userRow = existingRow
@@ -352,10 +358,13 @@ export async function handleApiRequest(request, ctx) {
 
     if (path === "/api/activity" && request.method === "GET") {
       const nowMonth = currentJstMonth();
-      const [session, availableMonths, initialBoards] = await Promise.all([
-        resolveSession({ readOnly: true }),
+      const claims = await resolveTokenClaims();
+      const viewerId = claims.verified?.userId || null;
+      const [session, availableMonths, initialBoards, initialSeen] = await Promise.all([
+        resolveSession({ readOnly: true, claims }),
         store.listAvailableMonths(nowMonth),
         store.listBoardsByMonth(nowMonth),
+        viewerId ? store.getSeen(viewerId, nowMonth) : 0,
       ]);
       let activeMonth = nowMonth;
       let boards = initialBoards;
@@ -371,17 +380,19 @@ export async function handleApiRequest(request, ctx) {
           }
         }
       }
-      const primaryBoard = boards[0] || null;
-      const [seenUntil, summary] = await Promise.all([
-        primaryBoard && session.hasStoredUser ? store.getSeen(session.user.id, activeMonth) : 0,
-        boards.length
-          ? store.getMonthSummary(activeMonth, 0, session.user.id)
-          : { videos: 0, comments: 0, unread: 0, featured: null },
-      ]);
+      const seenUntil =
+        isFallbackMonth && session.hasStoredUser
+          ? await store.getSeen(session.user.id, activeMonth)
+          : session.hasStoredUser
+            ? initialSeen
+            : 0;
+      const summary = boards.length
+        ? await store.getMonthSummary(activeMonth, seenUntil, session.user.id)
+        : { videos: 0, comments: 0, unread: 0, featured: null };
       const token = session.freshToken || (await issueViewerToken(secret, session.user.id));
       return jsonResponse(
         {
-          unread: seenUntil > 0 ? Math.min(summary.unread, summary.comments) : summary.unread,
+          unread: summary.unread,
           videos: summary.videos,
           comments: summary.comments,
           featured: summary.featured,

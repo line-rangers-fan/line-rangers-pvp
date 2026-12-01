@@ -159,7 +159,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 
 .characters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 10px;
   margin: 14px 0 18px;
 }
@@ -172,12 +172,25 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: 0 4px 16px #00000028;
   width: 100%;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+@media (hover: hover) {
+  .char-card:hover:not(.selected) {
+    border-color: #467b96;
+    background: #13283d;
+    transform: translateY(-1px);
+  }
+  .poll-option:hover:not(:disabled):not(.chosen) {
+    border-color: #4a7c9c;
+    background: #0d1f35;
+  }
 }
 .char-card.selected {
   background: linear-gradient(135deg, #123134, #102439);
   border-color: var(--accent);
-  box-shadow: inset 0 -3px 0 var(--accent);
+  box-shadow: inset 0 -3px 0 var(--accent), 0 6px 20px #06181f88;
 }
 .char-card img {
   width: 64px;
@@ -189,8 +202,9 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   padding: 2px;
 }
 .char-card-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
-.char-card-name { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.char-card-name { font-size: 15px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
 .char-card-meta { font-size: 12px; color: var(--accent); font-weight: 700; }
+.char-card-meta.is-muted { color: var(--muted); font-weight: 600; }
 
 .char-detail-strip {
   display: flex;
@@ -637,8 +651,10 @@ footer {
 @media (max-width: 600px) {
   .shell { padding: 0 14px 36px; }
   .characters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .char-card { flex-direction: column; align-items: flex-start; padding: 10px; gap: 6px; }
+  .char-card { flex-direction: column; align-items: center; text-align: center; padding: 10px; gap: 6px; }
   .char-card img { align-self: center; width: 56px; height: 64px; }
+  .char-card-copy { width: 100%; }
+  .char-card-name { font-size: 13.5px; }
   .polls-grid { grid-template-columns: 1fr; }
   .poll-box + .poll-box { border-left: 0; border-top: 1px solid var(--border); }
   .archive-bar { flex-direction: column; align-items: stretch; }
