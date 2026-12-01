@@ -352,13 +352,27 @@ export async function seedStoreFromSnapshots(store, charactersPayload, archivePa
 }
 
 export async function refreshRegistryFromGitHubPages(store, baseUrl = GITHUB_PAGES_BASE) {
-  const [charsRes, detailsRes] = await Promise.all([
-    fetch(`${baseUrl}/community_characters.json`, { headers: { accept: "application/json" } }),
-    fetch(`${baseUrl}/community_ranger_details.json`, { headers: { accept: "application/json" } }),
-  ]);
+  const charsRes = await fetch(`${baseUrl}/community_characters.json`, { headers: { accept: "application/json" } });
   if (!charsRes.ok) return { updated: false, status: charsRes.status };
   const chars = await charsRes.json();
-  const details = detailsRes.ok ? await detailsRes.json() : null;
+  const list = Array.isArray(chars.characters) ? chars.characters : [];
+  if (!list.length) return { updated: false, reason: "empty_registry" };
+
+  const fullSig = list
+    .map((c) => `${c.releaseMonth}:${c.id}:${c.pvpRank ?? ""}:${c.adoptionRate ?? ""}`)
+    .join("|");
+  const idsSig = list.map((c) => `${c.releaseMonth}:${c.id}`).join("|");
+  const prevState = await store.getMetadataCache("registry:charsSig").catch(() => null);
+  if (prevState?.fullSig === fullSig) {
+    return { updated: false, unchanged: true, count: list.length };
+  }
+
+  let details = null;
+  if (prevState?.idsSig !== idsSig) {
+    const detailsRes = await fetch(`${baseUrl}/community_ranger_details.json`, { headers: { accept: "application/json" } });
+    details = detailsRes.ok ? await detailsRes.json() : null;
+  }
   await seedStoreFromSnapshots(store, chars, null, details);
-  return { updated: true, count: Array.isArray(chars.characters) ? chars.characters.length : 0 };
+  await store.setMetadataCache("registry:charsSig", { fullSig, idsSig, updatedAt: chars.updatedAt || null });
+  return { updated: true, count: list.length, syncedDetails: Boolean(details) };
 }

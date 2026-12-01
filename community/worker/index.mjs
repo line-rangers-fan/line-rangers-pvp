@@ -2,24 +2,25 @@ import { fetchRangerLive, refreshRegistryFromGitHubPages } from "../shared/disco
 import { handleApiRequest } from "../shared/handler.mjs";
 import { createD1Store, createR2MediaStore } from "./d1-store.mjs";
 
-const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+const SYNC_INTERVAL_MS = 10 * 60 * 1000;
+const FALLBACK_SYNC_INTERVAL_MS = 60 * 1000;
 const PUBLIC_CACHE_TTL_MS = 20 * 1000;
 
 let lastSyncCheckMs = 0;
 let publicActivityCache = null;
 
-function scheduleBackgroundSync(store, env, ctx) {
+function scheduleBackgroundSync(store, env, ctx, minIntervalMs = SYNC_INTERVAL_MS) {
   const now = Date.now();
-  if (now - lastSyncCheckMs < SYNC_INTERVAL_MS) return;
+  if (now - lastSyncCheckMs < minIntervalMs) return;
   lastSyncCheckMs = now;
   const run = (async () => {
     try {
       const marker = await store.getMetadataCache("registry:lastSyncAt");
       const lastTs = Number(marker?.ts || 0);
-      if (Date.now() - lastTs < SYNC_INTERVAL_MS) return;
+      if (Date.now() - lastTs < minIntervalMs) return;
       await store.setMetadataCache("registry:lastSyncAt", { ts: Date.now() });
-      await refreshRegistryFromGitHubPages(store, env.GITHUB_PAGES_DATA_URL || undefined);
-      publicActivityCache = null;
+      const res = await refreshRegistryFromGitHubPages(store, env.GITHUB_PAGES_DATA_URL || undefined);
+      if (res?.updated) publicActivityCache = null;
     } catch {
       // Ignore transient sync errors so reads stay fast
     }
@@ -69,6 +70,10 @@ export default {
       staticData: {},
       fetchRangerLive,
     });
+
+    if (res.headers.get("X-LR-Fallback-Month") === "1") {
+      scheduleBackgroundSync(store, env, ctx, FALLBACK_SYNC_INTERVAL_MS);
+    }
 
     if (isPublicActivity && res.status === 200) {
       const bodyText = await res.clone().text();

@@ -404,7 +404,7 @@ export async function handleApiRequest(request, ctx) {
           viewerToken: token,
         },
         200,
-        cors,
+        isFallbackMonth ? { ...cors, "X-LR-Fallback-Month": "1" } : cors,
       );
     }
 
@@ -477,13 +477,27 @@ export async function handleApiRequest(request, ctx) {
     if (path === "/api/board" && request.method === "GET") {
       const nowMonth = currentJstMonth();
       const monthParam = String(url.searchParams.get("month") || "").trim();
-      const month = MONTH_RE.test(monthParam) ? monthParam : nowMonth;
-      const [session, availableMonths, boards, flags] = await Promise.all([
+      let month = MONTH_RE.test(monthParam) ? monthParam : nowMonth;
+      const [session, availableMonths, initialBoards, flags] = await Promise.all([
         resolveSession({ readOnly: true }),
         store.listAvailableMonths(nowMonth),
         store.listBoardsByMonth(month),
         store.getFlags(FLAGS_DEFAULT),
       ]);
+      let boards = initialBoards;
+      let isFallbackMonth = false;
+      if (!boards.length && !MONTH_RE.test(monthParam)) {
+        for (const candidate of availableMonths) {
+          if (candidate === month) continue;
+          const rows = await store.listBoardsByMonth(candidate);
+          if (rows.length) {
+            month = candidate;
+            boards = rows;
+            isFallbackMonth = true;
+            break;
+          }
+        }
+      }
       const role = session.user.role || "user";
       const isMod = role === "owner" || role === "moderator";
 
@@ -591,6 +605,7 @@ export async function handleApiRequest(request, ctx) {
           viewerToken: session.freshToken || undefined,
           month,
           currentMonth: nowMonth,
+          isFallbackMonth,
           writable: isWritableMonth(month, nowMonth),
           availableMonths,
           boards: boards.map(formatBoardMeta),
@@ -608,7 +623,7 @@ export async function handleApiRequest(request, ctx) {
           flags,
         },
         200,
-        cors,
+        isFallbackMonth ? { ...cors, "X-LR-Fallback-Month": "1" } : cors,
       );
     }
 

@@ -244,4 +244,16 @@ test("full community backend CRUD, archive preservation, media upload, and owner
   assert.equal(mockRi.status, 200);
   const mockJson = await mockRi.json();
   assert.equal(mockJson.displayName, "モックキャラ");
+
+  // 9. Future month without releases falls back cleanly when ?month= is omitted
+  const futureRes = await fetch(`${baseUrl}/api/board?month=2099-01`, {
+    headers: { "X-LR-Viewer": viewerToken },
+  });
+  const futureExplicit = await futureRes.json();
+  assert.equal(futureExplicit.boards.length, 0);
+  const defaultRes = await fetch(`${baseUrl}/api/board`, {
+    headers: { "X-LR-Viewer": viewerToken },
+  });
+  const defaultPayload = await defaultRes.json();
+  assert.ok(defaultPayload.boards.length >= 1);
 });

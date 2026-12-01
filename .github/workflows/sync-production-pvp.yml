@@ -3,11 +3,12 @@ name: sync-community-board-characters
 on:
   workflow_dispatch:
   schedule:
-    # Twice daily JST check (09:15 and 21:15 JST) to catch monthly new character releases promptly.
-    - cron: "15 0,12 * * *"
+    # Run 5x daily (09:15, 12:15, 16:15, 21:15, 00:15 JST) to catch monthly releases & midnight month rollovers quickly.
+    - cron: "15 0,3,7,12,15 * * *"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: sync-community-characters
@@ -40,16 +41,49 @@ jobs:
           test -s docs/data/character_usage.json
           python scripts/validate_public_comparisons.py docs/data/character_usage.json
 
-      - name: Commit updated board character metadata
+      - name: Commit updated board character metadata safely with retries
+        id: publish
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/community_characters.json docs/data/community_ranger_details.json
-          if git diff --cached --quiet; then
-            echo "No monthly character metadata changes detected."
-            exit 0
-          fi
-          git commit -m "Update monthly community character metadata"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          pushed="false"
+          for attempt in 1 2 3; do
+            git add docs/data/community_characters.json docs/data/community_ranger_details.json
+            if git diff --cached --quiet; then
+              echo "No monthly character metadata changes detected."
+              break
+            fi
+            git commit -m "Update monthly community character metadata"
+            if git push origin HEAD:main; then
+              pushed="true"
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Push attempt ${attempt} conflicted with concurrent PvP run; resetting to origin/main and regenerating."
+              git reset --hard HEAD~1
+              git fetch origin main
+              git reset --hard origin/main
+              python scripts/update_community_characters.py
+              python scripts/check_copy_discovery.py --local
+            else
+              echo "Failed to push monthly community character metadata after 3 attempts."
+              exit 1
+            fi
+          done
+          echo "pushed=${pushed}" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger GitHub Pages rebuild after character metadata update
+        if: steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gh workflow run deploy-github-pages.yml --ref main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "Failed to dispatch deploy-github-pages.yml after 3 attempts."
+          exit 1

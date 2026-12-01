@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import argparse
 import html
+import http.client
 import json
 import os
 import re
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -88,7 +90,7 @@ PINNED_HISTORICAL_CHARACTERS: list[dict[str, Any]] = [
 
 # Release notice title patterns covering both regular monthly rangers and Tie-Up/Collab events.
 RELEASE_TITLE_RE = re.compile(
-    r"(?:\bnew\s+rangers?\s+are\s+here\b|\bodds\s+up\s+for\s+\d+\s+(?:tie-?up|collab)\s+rangers?\b|\bAll\s+Might\s+Gacha|\b(?:tie-?up|collab)\s+rangers?\s*(?:&amp;|&)\s*gacha\b|\bodds\s+up\s+for\s+1\s+new\s+collab\s+ranger\b)",
+    r"(?:\bnew\s+rangers?\s+(?:are|is)\s+here\b|\bodds\s+up\s+for\s+\d+\s+(?:new\s+)?(?:tie-?up|collab)\s+rangers?\b|\bodds\s+up\s+for\s+1\s+new\s+ranger\b|\bgacha\s*(?:&amp;|&)\s*odds\s+up\s+event\b|\b(?:tie-?up|collab)\s+rangers?\s*(?:&amp;|&)\s*gacha\b)",
     re.I,
 )
 UNTIL_MAINT_RE = re.compile(r"until\s+(?:the\s+)?maintenance\s+on\s+(\d{1,2})/(\d{1,2})", re.I)
@@ -154,20 +156,35 @@ SKILL_ACTION_LABELS = {
 }
 
 
-def fetch_json(url: str, *, timeout: int = 25) -> Any:
-    req = Request(
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json, text/plain, */*",
-            "Origin": "https://rangers.lerico.net" if "lerico.net" in url else "https://notice2.line.me",
-        },
-    )
-    with urlopen(req, timeout=timeout) as resp:
-        raw = resp.read(MAX_HTTP_BYTES + 1)
-    if len(raw) > MAX_HTTP_BYTES:
-        raise ValueError(f"Response from {url} exceeded {MAX_HTTP_BYTES} bytes")
-    return json.loads(raw.decode("utf-8"))
+def fetch_json(url: str, *, timeout: int = 25, attempts: int = 3, sleep_fn=time.sleep, opener=urlopen) -> Any:
+    last_err: Exception | None = None
+    for attempt in range(attempts):
+        req = Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/json, text/plain, */*",
+                "Origin": "https://rangers.lerico.net" if "lerico.net" in url else "https://notice2.line.me",
+            },
+        )
+        try:
+            with opener(req, timeout=timeout) as resp:
+                raw = resp.read(MAX_HTTP_BYTES + 1)
+            if len(raw) > MAX_HTTP_BYTES:
+                raise ValueError(f"Response from {url} exceeded {MAX_HTTP_BYTES} bytes")
+            return json.loads(raw.decode("utf-8"))
+        except HTTPError as err:
+            last_err = err
+            if err.code not in (429, 500, 502, 503, 504) or attempt + 1 >= attempts:
+                raise
+        except (URLError, TimeoutError, http.client.HTTPException, ValueError) as err:
+            last_err = err
+            if attempt + 1 >= attempts:
+                raise
+        sleep_fn(1.0 * (2**attempt))
+    if last_err:
+        raise last_err
+    raise RuntimeError(f"Failed fetching {url}")
 
 
 def infer_release_month(published_jst: datetime, title: str, body_text: str) -> str:
@@ -238,7 +255,11 @@ def resolve_grade9_evolution(
                 row = basics_by_id.get(cid)
                 if row and row.get("grade") == 9 and re.match(r"^u\d+e-", str(cid), re.I):
                     return row
-    except (HTTPError, URLError, TimeoutError, ValueError):
+            for cid in reversed(chain):
+                row = basics_by_id.get(cid)
+                if row and row.get("grade") == 9:
+                    return row
+    except (HTTPError, URLError, TimeoutError, http.client.HTTPException, ValueError):
         pass
 
     # Deterministic fallback: look at adjacent unit number u{N+1}e-{suffix}
@@ -255,7 +276,8 @@ def resolve_grade9_evolution(
 
 
 def _clean_text(value: Any) -> str:
-    return re.sub(r"\s+", " ", str(value or "").strip())
+    text = str(value or "").replace("\u200b", "").replace("\ufeff", "").replace("\xa0", " ")
+    return re.sub(r"\s+", " ", text.strip())
 
 
 def format_skill_row(sub: dict[str, Any], lang: str) -> tuple[dict[str, Any], str]:
@@ -511,11 +533,14 @@ def sync_community_data(
         key = (pinned["releaseMonth"], pinned["id"])
         existing_by_key.setdefault(key, dict(pinned))
 
-    notices = collect_notices()
+    earliest_month_by_uid: dict[str, str] = {}
+    for rm, uid in sorted(existing_by_key.keys()):
+        earliest_month_by_uid.setdefault(uid, rm)
+
+    notices = sorted(collect_notices(), key=lambda item: item.get("publishedAt", ""))
     for notice in notices:
         month = notice["releaseMonth"]
         # Skip modifying September/October pinned historical boards automatically
-        # unless new units beyond historical sets aren't needed; preserve Oct's two core collab boards cleanly.
         if month <= "2026-10":
             continue
         for en_name in notice["unitNamesEn"]:
@@ -527,6 +552,11 @@ def sync_community_data(
                 if not grade9_row:
                     continue
                 uid = grade9_row["unitCode"]
+                # Prevent end-of-month rerun banners from duplicating an earlier debut character into a newer month
+                debut_month = earliest_month_by_uid.get(uid)
+                if debut_month and debut_month < month:
+                    continue
+                earliest_month_by_uid.setdefault(uid, month)
                 ncode = grade9_row.get("unitNameCode", "")
                 key = (month, uid)
                 prev = existing_by_key.get(key, {})
@@ -556,10 +586,12 @@ def sync_community_data(
 
     # Enrich all entries with current PvP stats & build ranger details map
     details_units: dict[str, Any] = {}
+    old_det_units: dict[str, Any] | None = None
     if details_path.exists():
         try:
             old_det = json.loads(details_path.read_text(encoding="utf-8"))
             if isinstance(old_det.get("units"), dict):
+                old_det_units = dict(old_det["units"])
                 details_units.update(old_det["units"])
         except ValueError:
             pass
@@ -618,9 +650,20 @@ def sync_community_data(
         "units": details_units,
     }
 
+    if len(final_chars) < len(PINNED_HISTORICAL_CHARACTERS):
+        raise ValueError("Refusing to write community_characters.json: fewer entries than pinned historical baseline")
+    for ch in final_chars:
+        if ch["id"] not in details_units:
+            raise ValueError(f"Missing details for character {ch['id']}")
+
     registry_path.parent.mkdir(parents=True, exist_ok=True)
-    registry_path.write_text(json.dumps(registry_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    details_path.write_text(json.dumps(details_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    reg_tmp = registry_path.with_suffix(".json.tmp")
+    reg_tmp.write_text(json.dumps(registry_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(reg_tmp, registry_path)
+    if old_det_units != details_units or not details_path.exists():
+        det_tmp = details_path.with_suffix(".json.tmp")
+        det_tmp.write_text(json.dumps(details_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(det_tmp, details_path)
     return registry_payload, details_payload
 
 

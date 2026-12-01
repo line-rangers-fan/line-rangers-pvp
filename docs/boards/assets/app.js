@@ -1443,6 +1443,15 @@ function render() {
     return;
   }
 
+  if (data.isFallbackMonth && txt.fallbackMonthNotice) {
+    shell.appendChild(
+      el("div", {
+        className: "notice-banner info",
+        textContent: txt.fallbackMonthNotice.replace("{month}", data.month),
+      }),
+    );
+  }
+
   // Character selector cards
   shell.appendChild(
     el(
