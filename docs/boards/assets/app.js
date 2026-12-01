@@ -177,24 +177,24 @@ async function fetchRangerSkills(unitCode) {
   const key = `${unitCode}:${state.lang}`;
   if (state.rangerInfo.has(key)) return;
   try {
+    const { details } = await loadStaticBundle();
+    const info = details?.units?.[unitCode]?.languages?.[state.lang];
+    if (info) {
+      state.rangerInfo.set(key, info);
+      scheduleRender();
+      return;
+    }
+  } catch {
+    // fallback to live API
+  }
+  try {
     const base = await getApiBase();
     if (base !== null) {
       const res = await apiFetch(`/api/ranger-info?unit=${encodeURIComponent(unitCode)}&lang=${state.lang}`);
       if (res.ok) {
         state.rangerInfo.set(key, await res.json());
         scheduleRender();
-        return;
       }
-    }
-  } catch {
-    // fallback to static JSON
-  }
-  try {
-    const { details } = await loadStaticBundle();
-    const info = details?.units?.[unitCode]?.languages?.[state.lang];
-    if (info) {
-      state.rangerInfo.set(key, info);
-      scheduleRender();
     }
   } catch {
     // ignore

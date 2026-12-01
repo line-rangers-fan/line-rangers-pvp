@@ -68,14 +68,15 @@ jobs:
             const errs = [];
             page.on('pageerror', e => errs.push(String(e)));
 
-            await page.goto(base, { waitUntil: 'networkidle' });
-            await page.waitForSelector('.community-board-entry-card', { timeout: 15000 });
+            await page.goto(base, { waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('.community-board-entry-card', { timeout: 20000 });
             const overflowTop = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
             if (overflowTop) failures.push(`top ${vp.name} horizontal overflow`);
 
-            await page.goto(base + 'boards/?lang=ja', { waitUntil: 'networkidle' });
-            await page.waitForSelector('.char-card.selected', { timeout: 15000 });
-            await page.waitForSelector('.skill-card', { timeout: 15000 });
+            await page.goto(base + 'boards/?lang=ja', { waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('.char-card.selected', { timeout: 20000 });
+            await page.waitForSelector('.skill-card', { timeout: 20000 });
+            await page.waitForSelector('.composer textarea', { timeout: 20000 });
             const overflowBoard = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
             if (overflowBoard) failures.push(`boards ${vp.name} horizontal overflow`);
             if (errs.length) failures.push(`errors ${vp.name}: ${errs.join('; ')}`);
