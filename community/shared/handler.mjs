@@ -402,11 +402,11 @@ export async function handleApiRequest(request, ctx) {
         payload = formatStaticEquipEntry(item, equipCatalog.items[item], equipCatalog.i18n, lang);
       }
       if (!payload) {
-        let equipObj = await store.getMetadataCache(`equip:${item}`);
+        let equipObj = await store.getMetadataCache(`equip:v2:${item}`);
         if (!equipObj && fetchEquipmentLive) {
           equipObj = await fetchEquipmentLive(item);
           if (equipObj) {
-            await store.setMetadataCache(`equip:${item}`, equipObj);
+            await store.setMetadataCache(`equip:v2:${item}`, equipObj);
           }
         }
         payload = equipObj?.languages?.[lang] || null;
