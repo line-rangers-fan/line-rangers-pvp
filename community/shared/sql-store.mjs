@@ -101,18 +101,16 @@ export function createSqlStore(driver) {
 
     async ensureUser(userId, overrideName = null, overrideRole = null) {
       const now = Date.now();
+      const guestName = overrideName || `ゲスト-${userId.slice(0, 4)}`;
+      const role = overrideRole || "user";
+      const displaySet = overrideName ? 1 : 0;
+      await driver.run(
+        `INSERT OR IGNORE INTO users (id, name, display_name_set, role, badges_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, '[]', ?, ?)`,
+        [userId, guestName, displaySet, role, now, now],
+      );
       let row = await driver.one("SELECT * FROM users WHERE id = ?", [userId]);
-      if (!row) {
-        const guestName = overrideName || `ゲスト-${userId.slice(0, 4)}`;
-        const role = overrideRole || "user";
-        const displaySet = overrideName ? 1 : 0;
-        await driver.run(
-          `INSERT INTO users (id, name, display_name_set, role, badges_json, created_at, updated_at)
-           VALUES (?, ?, ?, ?, '[]', ?, ?)`,
-          [userId, guestName, displaySet, role, now, now],
-        );
-        row = await driver.one("SELECT * FROM users WHERE id = ?", [userId]);
-      } else if (overrideRole === "owner" && (row.role !== "owner" || (overrideName && row.name !== overrideName))) {
+      if (row && overrideRole === "owner" && (row.role !== "owner" || (overrideName && row.name !== overrideName))) {
         await driver.run(
           "UPDATE users SET role = 'owner', name = COALESCE(?, name), display_name_set = 1, updated_at = ? WHERE id = ?",
           [overrideName, now, userId],
@@ -198,11 +196,12 @@ export function createSqlStore(driver) {
       );
     },
 
-    async getMonthSummary(month, seenUntil, viewerId) {
-      const boards = await driver.all("SELECT id FROM boards WHERE month = ?", [month]);
-      if (!boards.length) return { videos: 0, comments: 0, unread: 0, featured: null };
-      const placeholders = boards.map(() => "?").join(",");
-      const ids = boards.map((b) => b.id);
+    async getMonthSummary(month, seenUntil, viewerId, preloadedBoardIds = null) {
+      const ids = Array.isArray(preloadedBoardIds)
+        ? preloadedBoardIds
+        : (await driver.all("SELECT id FROM boards WHERE month = ?", [month])).map((b) => b.id);
+      if (!ids.length) return { videos: 0, comments: 0, unread: 0, featured: null };
+      const placeholders = ids.map(() => "?").join(",");
       const [counts, featured] = await Promise.all([
         driver.one(
           `SELECT
@@ -211,7 +210,7 @@ export function createSqlStore(driver) {
             COUNT(CASE WHEN created_at > ? AND user_id != ? THEN 1 END) AS unread
            FROM posts
            WHERE board_id IN (${placeholders}) AND deleted = 0 AND hidden = 0`,
-          [seenUntil, viewerId, ...ids],
+          [seenUntil, viewerId || "", ...ids],
         ),
         driver.one(
           `SELECT p.id, p.board_id, p.author_name, p.body, p.likes_count, p.helpful_count, p.created_at
@@ -240,17 +239,17 @@ export function createSqlStore(driver) {
       };
     },
 
-    async getBoardStats(boardId, _month, seenUntil, dayStartMs) {
+    async getBoardStats(boardId, _month, seenUntil, dayStartMs, viewerId = "") {
       const [counts, latest] = await Promise.all([
         driver.one(
           `SELECT
             COUNT(CASE WHEN parent_id IS NULL AND (video_youtube IS NOT NULL OR media_type LIKE 'video/%') THEN 1 END) AS videos,
             COUNT(*) AS comments,
             COUNT(CASE WHEN created_at >= ? THEN 1 END) AS todayComments,
-            COUNT(CASE WHEN created_at > ? THEN 1 END) AS unread
+            COUNT(CASE WHEN created_at > ? AND user_id != ? THEN 1 END) AS unread
            FROM posts
            WHERE board_id = ? AND deleted = 0 AND hidden = 0`,
-          [dayStartMs, seenUntil, boardId],
+          [dayStartMs, seenUntil, viewerId || "", boardId],
         ),
         driver.one(
           `SELECT id, created_at FROM posts
@@ -311,11 +310,22 @@ export function createSqlStore(driver) {
     async listPosts(boardId, { sort = "newest", offset = 0, cursor = "", viewerId }) {
       const params = [viewerId, viewerId, boardId];
       let whereCursor = "";
-      if (sort === "newest" && cursor && /^\d+\.[a-zA-Z0-9-]+$/.test(cursor)) {
-        const [tsStr, cid] = cursor.split(".", 2);
-        const ts = Number(tsStr);
-        whereCursor = " AND (p.pinned = 0 AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?)))";
-        params.push(ts, ts, cid);
+      if (sort === "newest" && cursor) {
+        const pinnedMatch = /^([01])\.(\d+)\.([a-zA-Z0-9-]+)$/.exec(cursor);
+        const legacyMatch = !pinnedMatch ? /^(\d+)\.([a-zA-Z0-9-]+)$/.exec(cursor) : null;
+        if (pinnedMatch) {
+          const pinFlag = Number(pinnedMatch[1]);
+          const ts = Number(pinnedMatch[2]);
+          const cid = pinnedMatch[3];
+          whereCursor =
+            " AND (p.pinned < ? OR (p.pinned = ? AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?))))";
+          params.push(pinFlag, pinFlag, ts, ts, cid);
+        } else if (legacyMatch) {
+          const ts = Number(legacyMatch[1]);
+          const cid = legacyMatch[2];
+          whereCursor = " AND (p.pinned = 0 AND (p.created_at < ? OR (p.created_at = ? AND p.id < ?)))";
+          params.push(ts, ts, cid);
+        }
       }
       const orderBy =
         sort === "likes"
@@ -323,7 +333,7 @@ export function createSqlStore(driver) {
           : sort === "helpful"
             ? "p.pinned DESC, p.helpful_count DESC, p.created_at DESC, p.id DESC"
             : "p.pinned DESC, p.created_at DESC, p.id DESC";
-      const offsetSql = !whereCursor && sort !== "newest" ? ` OFFSET ${Math.max(0, offset)}` : whereCursor ? "" : ` OFFSET ${Math.max(0, offset)}`;
+      const offsetSql = whereCursor ? "" : ` OFFSET ${Math.max(0, offset)}`;
       const rows = await driver.all(
         `SELECT p.*, u.badges_json,
            EXISTS(SELECT 1 FROM post_reactions r1 WHERE r1.post_id = p.id AND r1.user_id = ? AND r1.kind = 'like') AS viewer_liked,
@@ -338,7 +348,8 @@ export function createSqlStore(driver) {
       const hasMore = rows.length > PAGE_SIZE;
       const items = rows.slice(0, PAGE_SIZE);
       const last = items[items.length - 1];
-      const nextCursor = hasMore && last && sort === "newest" ? `${last.created_at}.${last.id}` : null;
+      const nextCursor =
+        hasMore && last && sort === "newest" ? `${last.pinned ? 1 : 0}.${last.created_at}.${last.id}` : null;
       return { posts: items, nextCursor };
     },
 
@@ -457,17 +468,23 @@ export function createSqlStore(driver) {
       return await driver.one("SELECT * FROM posts WHERE id = ?", [postId]);
     },
 
+    async findPostByRequestId(boardId, userId, requestId) {
+      if (!requestId) return null;
+      const existing = await driver.one(
+        "SELECT id FROM posts WHERE board_id = ? AND user_id = ? AND request_id = ?",
+        [boardId, userId, requestId],
+      );
+      return existing ? existing.id : null;
+    },
+
     async createPost(p) {
       if (p.requestId) {
-        const existing = await driver.one(
-          "SELECT id FROM posts WHERE board_id = ? AND user_id = ? AND request_id = ?",
-          [p.boardId, p.userId, p.requestId],
-        );
-        if (existing) return existing.id;
+        const existingId = await this.findPostByRequestId(p.boardId, p.userId, p.requestId);
+        if (existingId) return existingId;
       }
       const now = Date.now();
-      await driver.run(
-        `INSERT INTO posts (
+      const res = await driver.run(
+        `INSERT OR IGNORE INTO posts (
           id, board_id, parent_id, user_id, author_name, author_role, body,
           video_youtube, media_type, media_name, media_size, media_group, media_key, media_remote_url,
           request_id, created_at, pinned, hidden, deleted, likes_count, helpful_count, replies_count, reports_count
@@ -490,43 +507,54 @@ export function createSqlStore(driver) {
           now,
         ],
       );
-      if (p.parentId) {
+      const inserted = Number(res?.changes ?? res?.meta?.changes ?? 1);
+      if (inserted === 0 && p.requestId) {
+        const existingId = await this.findPostByRequestId(p.boardId, p.userId, p.requestId);
+        if (existingId) return existingId;
+      }
+      if (p.parentId && inserted > 0) {
         await driver.run("UPDATE posts SET replies_count = replies_count + 1 WHERE id = ?", [p.parentId]);
       }
       return p.id;
     },
 
     async setReaction(postId, userId, kind, selected) {
-      const col = kind === "like" ? "likes_count" : kind === "helpful" ? "helpful_count" : "reports_count";
-      const existing = await driver.one("SELECT 1 FROM post_reactions WHERE post_id = ? AND user_id = ? AND kind = ?", [
-        postId,
-        userId,
-        kind,
-      ]);
-      if (selected && !existing) {
-        await driver.run("INSERT INTO post_reactions (post_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)", [
+      const col =
+        kind === "like" ? "likes_count" : kind === "helpful" ? "helpful_count" : kind === "report" ? "reports_count" : null;
+      if (!col) throw Object.assign(new Error("invalid_text"), { status: 400 });
+      if (selected) {
+        const res = await driver.run(
+          "INSERT OR IGNORE INTO post_reactions (post_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)",
+          [postId, userId, kind, Date.now()],
+        );
+        const changed = Number(res?.changes ?? res?.meta?.changes ?? 0);
+        if (changed > 0) {
+          await driver.run(`UPDATE posts SET ${col} = ${col} + 1 WHERE id = ?`, [postId]);
+        }
+      } else if (kind !== "report") {
+        const res = await driver.run("DELETE FROM post_reactions WHERE post_id = ? AND user_id = ? AND kind = ?", [
           postId,
           userId,
           kind,
-          Date.now(),
         ]);
-        await driver.run(`UPDATE posts SET ${col} = ${col} + 1 WHERE id = ?`, [postId]);
-      } else if (!selected && existing && kind !== "report") {
-        await driver.run("DELETE FROM post_reactions WHERE post_id = ? AND user_id = ? AND kind = ?", [postId, userId, kind]);
-        await driver.run(`UPDATE posts SET ${col} = MAX(0, ${col} - 1) WHERE id = ?`, [postId]);
+        const changed = Number(res?.changes ?? res?.meta?.changes ?? 0);
+        if (changed > 0) {
+          await driver.run(`UPDATE posts SET ${col} = MAX(0, ${col} - 1) WHERE id = ?`, [postId]);
+        }
       }
     },
 
     async moderatePost(postId, op) {
-      const post = await driver.one("SELECT board_id, parent_id FROM posts WHERE id = ?", [postId]);
+      const post = await driver.one("SELECT board_id, parent_id, deleted FROM posts WHERE id = ?", [postId]);
       if (!post) return null;
       if (op === "pin") await driver.run("UPDATE posts SET pinned = 1 WHERE id = ?", [postId]);
       else if (op === "unpin") await driver.run("UPDATE posts SET pinned = 0 WHERE id = ?", [postId]);
       else if (op === "hide") await driver.run("UPDATE posts SET hidden = 1 WHERE id = ?", [postId]);
       else if (op === "restore") await driver.run("UPDATE posts SET hidden = 0 WHERE id = ?", [postId]);
       else if (op === "delete") {
-        await driver.run("UPDATE posts SET deleted = 1 WHERE id = ?", [postId]);
-        if (post.parent_id) {
+        const res = await driver.run("UPDATE posts SET deleted = 1 WHERE id = ? AND deleted = 0", [postId]);
+        const changed = Number(res?.changes ?? res?.meta?.changes ?? 0);
+        if (post.parent_id && changed > 0) {
           await driver.run("UPDATE posts SET replies_count = MAX(0, replies_count - 1) WHERE id = ?", [post.parent_id]);
         }
       }

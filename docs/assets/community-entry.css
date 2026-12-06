@@ -60,7 +60,7 @@
 .community-board-entry-button:active { transform:scale(.98); }
 .community-board-entry-button:focus-visible { outline:3px solid rgba(31,157,104,.3); outline-offset:3px; }
 @media (max-width:600px) {
-  .community-board-entry-slot { margin:-1.35rem -.25rem .85rem; }
+  .community-board-entry-slot { margin:0 0 .85rem; }
   .community-board-entry-card { padding:.78rem .82rem .84rem; border-left-width:3px; border-radius:.86rem; box-shadow:0 6px 16px rgba(31,52,79,.07); }
   .community-board-entry-heading { gap:.42rem; }
   .community-board-entry-marker { margin-top:.16rem; font-size:.58rem; }
@@ -86,12 +86,8 @@
   .community-board-entry-character-image { flex-basis:50px; width:50px; height:50px; }
   .community-board-entry-featured-more { flex-basis:auto; margin-left:auto; }
 }
-@media (min-width: 640px) { .community-board-entry-character-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.78rem; } }
+@media (min-width: 601px) { .community-board-entry-character-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.78rem; } }
 @media (min-width: 680px) { .community-board-entry-card { padding:1.35rem 1.45rem; } .community-board-entry-button { min-width:10.5rem; } .community-board-entry-character-image { flex-basis:80px; width:80px; height:80px; } }
-
-/* The source-recovery badge is not a data error. Hide only the stale badge
-   while the collector continues to refresh and validate the ranking. */
-.freshness-stale { display: none !important; }
 
 /* [collect-now] Manual recovery trigger: the push event forces collection. */
 .community-board-entry-note { margin:.42rem 0 0; color:#3b82c4; font-size:.78rem; font-weight:700; line-height:1.45; }

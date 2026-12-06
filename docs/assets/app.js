@@ -12,7 +12,7 @@ const RANGER_INFO_RETRY_DELAYS_MS = [0, 700];
 const RANGER_INFO_DEFERRED_RETRY_MS = 4_000;
 const RANGER_INFO_RETRY_COOLDOWN_MS = 15_000;
 const RANGER_INFO_SCHEMA_VERSION = "4";
-const RANGER_INFO_WORKER_URL = "https://line-rangers-pvp-community-production.n-yu1791.workers.dev/api/ranger-info";
+const RANGER_INFO_WORKER_URL = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev/api/ranger-info";
 const MAX_JSON_TEXT_CHARACTERS = 4 * 1024 * 1024;
 // Equipment rankings across 96 snapshots exceed the latest-data budget.
 const MAX_HISTORY_JSON_BYTES = 16 * 1024 * 1024;
@@ -954,8 +954,17 @@ function getDisplayTimeZone() {
   return browserTimeZone || TIMEZONES[state.language] || "UTC";
 }
 
+const numberFormatCache = new Map();
+const dateFormatCache = new Map();
+
 function formatInteger(value) {
-  return new Intl.NumberFormat(getLocale()).format(Number(value) || 0);
+  const locale = getLocale();
+  let fmt = numberFormatCache.get(locale);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale);
+    numberFormatCache.set(locale, fmt);
+  }
+  return fmt.format(Number(value) || 0);
 }
 
 function formatDate(value) {
@@ -969,14 +978,22 @@ function formatDate(value) {
     return t("unknown");
   }
 
-  return new Intl.DateTimeFormat(getLocale(), {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: getDisplayTimeZone(),
-  }).format(date);
+  const locale = getLocale();
+  const timeZone = getDisplayTimeZone();
+  const key = `${locale}|${timeZone}`;
+  let fmt = dateFormatCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+    });
+    dateFormatCache.set(key, fmt);
+  }
+  return fmt.format(date);
 }
 
 function formatUnit(value, unit) {
@@ -1244,6 +1261,7 @@ function updateFreshnessWarning() {
     elements.freshness.className = `freshness-badge freshness-${
       level === "partial" || level === "sourceStale" ? "delayed" : level
     }`;
+    elements.freshness.hidden = level === "sourceStale";
   }
 
   const existing = document.querySelector("#data-warning");
@@ -1443,7 +1461,7 @@ function setupRankPeriodSelector() {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && trigger.getAttribute("aria-expanded") === "true") {
       setRankPeriodMenuOpen(false);
       trigger.focus();
     }
@@ -1690,25 +1708,60 @@ function createCharacterImage(character, { className, alt, loading = "eager" }) 
   let retried = false;
   let fallbackTried = false;
   let imageTimeoutId = null;
+  let visibilityObserver = null;
 
-  const requestImage = (source, { isFallback = false } = {}) => {
-    if (imageTimeoutId !== null) {
-      window.clearTimeout(imageTimeoutId);
-    }
-    if (isFallback) {
-      image.setAttribute("data-fallback", "true");
-    }
-    image.src = source;
-    // A source request can remain pending instead of emitting an error. Keep
-    // the recovery chain bounded so one stalled thumbnail cannot stay blank.
-    imageTimeoutId = window.setTimeout(handleImageFailure, CHARACTER_IMAGE_TIMEOUT_MS);
-  };
-
-  function handleImageFailure() {
+  const stopTimerAndObserver = () => {
     if (imageTimeoutId !== null) {
       window.clearTimeout(imageTimeoutId);
       imageTimeoutId = null;
     }
+    if (visibilityObserver) {
+      visibilityObserver.disconnect();
+      visibilityObserver = null;
+    }
+  };
+
+  const armImageTimeout = () => {
+    if (imageTimeoutId !== null) {
+      window.clearTimeout(imageTimeoutId);
+    }
+    imageTimeoutId = window.setTimeout(handleImageFailure, CHARACTER_IMAGE_TIMEOUT_MS);
+  };
+
+  const requestImage = (source, { isFallback = false } = {}) => {
+    stopTimerAndObserver();
+    if (isFallback) {
+      image.setAttribute("data-fallback", "true");
+    }
+    image.src = source;
+    // Defer the stall timeout for below-the-fold lazy thumbnails until they enter
+    // the viewport so offscreen lazy images do not trigger false eager retries.
+    if (image.loading === "lazy" && typeof IntersectionObserver === "function") {
+      visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            if (visibilityObserver) {
+              visibilityObserver.disconnect();
+              visibilityObserver = null;
+            }
+            if (!image.complete && image.isConnected !== false) {
+              armImageTimeout();
+            }
+          }
+        },
+        { rootMargin: "200px" },
+      );
+      visibilityObserver.observe(image);
+    } else {
+      // A source request can remain pending instead of emitting an error. Keep
+      // the recovery chain bounded so one stalled thumbnail cannot stay blank.
+      armImageTimeout();
+    }
+  };
+
+  function handleImageFailure() {
+    stopTimerAndObserver();
+    if (image.isConnected === false) return;
     image.hidden = true;
     pending.hidden = false;
     if (cachedSource && !cachedRetried) {
@@ -1745,10 +1798,7 @@ function createCharacterImage(character, { className, alt, loading = "eager" }) 
 
   image.addEventListener("error", handleImageFailure);
   image.addEventListener("load", () => {
-    if (imageTimeoutId !== null) {
-      window.clearTimeout(imageTimeoutId);
-      imageTimeoutId = null;
-    }
+    stopTimerAndObserver();
     image.hidden = false;
     pending.hidden = true;
   });
@@ -2054,8 +2104,8 @@ async function fetchJsonWithLimits(path, failureMessage, maximumBytes = MAX_JSON
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${path}?v=${Date.now()}`, {
-      cache: "no-store",
+    const response = await fetch(path, {
+      cache: "no-cache",
       headers: { Accept: "application/json" },
       signal: controller.signal,
     });
@@ -2262,8 +2312,13 @@ async function loadData({ background = false } = {}) {
 
     const data = await fetchVerifiedData();
 
+    const unchanged = keepCurrentView && previousUpdatedAt && previousUpdatedAt === data.updated_at;
     state.lastLoadError = false;
     state.data = data;
+    if (unchanged) {
+      updateFreshnessWarning();
+      return;
+    }
     if (previousUpdatedAt !== data.updated_at) {
       state.history = null;
     }
@@ -2538,10 +2593,12 @@ async function fetchRangerInfoPayload(endpoint, unitCode, language) {
       await new Promise((resolve) => window.setTimeout(resolve, delay));
     }
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), RANGER_INFO_TIMEOUT_MS);
     try {
       const response = await fetch(endpoint, {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(RANGER_INFO_TIMEOUT_MS),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const error = new Error("Ranger skill information is unavailable.");
@@ -2565,6 +2622,8 @@ async function fetchRangerInfoPayload(endpoint, unitCode, language) {
       ) {
         throw error;
       }
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
   throw lastError || new Error("Ranger skill information is unavailable.");
@@ -2735,7 +2794,9 @@ function renderEquipment(character) {
   }
 
   title.textContent = et("dialogTitle");
-  closeButton.setAttribute("aria-label", et("close"));
+  if (closeButton) {
+    closeButton.setAttribute("aria-label", et("close"));
+  }
   content.textContent = "";
 
   content.appendChild(renderCharacterSkillSummary(character));
@@ -2842,16 +2903,15 @@ function renderEquipment(character) {
 }
 
 function rememberRankingPosition() {
-  const scroller = document.querySelector("#ranking-section");
-  state.rankingScrollTop = scroller?.scrollTop || 0;
+  state.rankingScrollTop = typeof window !== "undefined" ? window.scrollY || 0 : 0;
 }
 
 function restoreRankingPosition() {
-  const scroller = document.querySelector("#ranking-section");
-  if (!scroller) return;
-
+  state.selectedCharacter = null;
+  if (typeof window === "undefined" || typeof window.scrollTo !== "function") return;
+  const targetY = state.rankingScrollTop || 0;
   requestAnimationFrame(() => {
-    scroller.scrollTop = state.rankingScrollTop;
+    window.scrollTo(0, targetY);
   });
 }
 

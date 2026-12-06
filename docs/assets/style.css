@@ -7,7 +7,7 @@
   --surface-light: #e8edf2;
   --border: #d3dbe4;
   --text: #24303f;
-  --muted: #6b7a8c;
+  --muted: #556476;
   --accent: #1f9d68;
   --accent-dark: #17855a;
   --accent-soft: #dff5ea;
@@ -899,6 +899,13 @@ tbody tr:has(.rank-cell[data-rank="3"]) {
    Accessibility
    ========================================= */
 
+.freshness-partial {
+  border-color: rgb(59 130 196 / 40%);
+  color: #2f74b5;
+  background: #e3f0fb;
+  box-shadow: 0 0 0 1px rgb(59 130 196 / 6%);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -997,14 +1004,14 @@ tbody tr:has(.rank-cell[data-rank="3"]) {
 
   th:nth-child(1),
   td:nth-child(1) {
-    width: 2.4rem;
-    min-width: 2.4rem;
+    width: 12%;
+    min-width: 2rem;
   }
 
   th:nth-child(2),
   td:nth-child(2) {
-    width: 4.8rem;
-    min-width: 4.8rem;
+    width: 24%;
+    min-width: 3.6rem;
   }
 
   th:nth-child(3),
@@ -1013,23 +1020,23 @@ tbody tr:has(.rank-cell[data-rank="3"]) {
   td:nth-child(4),
   th:nth-child(5),
   td:nth-child(5) {
-    width: 4.1rem;
-    min-width: 4.1rem;
+    width: 21.333%;
+    min-width: 0;
   }
 
   .rank-cell {
-    width: 2.4rem;
-    min-width: 2.4rem;
+    width: 12%;
+    min-width: 2rem;
   }
 
   .rank-change {
     right: 0.08rem;
     bottom: 0.12rem;
-    font-size: 0.52rem;
+    font-size: 0.56rem;
   }
 
   .rank-period-changes {
-    font-size: 0.42rem;
+    font-size: 0.54rem;
   }
 
   .rank-cell[data-rank="1"]::before,

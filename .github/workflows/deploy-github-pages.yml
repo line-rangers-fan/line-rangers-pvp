@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Inspect configured Pages publication mode
         id: pages_mode
@@ -49,6 +49,8 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -85,8 +87,7 @@ jobs:
       - name: Install pinned test dependencies
         run: |
           set -euo pipefail
-          python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
 
       - name: Verify community board backend and contract tests
         run: |
@@ -134,6 +135,13 @@ jobs:
               pattern = rf'(\./assets/{re.escape(asset)})\?v=[^"\']+'
               text, _ = re.subn(pattern, rf'\1?v={sha}', text)
           path.write_text(text, encoding="utf-8")
+
+          board_html = Path("pages-dist/boards/index.html")
+          if board_html.exists():
+              btext = board_html.read_text(encoding="utf-8")
+              btext = btext.replace('href="./assets/board.css"', f'href="./assets/board.css?v={sha}"')
+              btext = btext.replace('src="./assets/app.js"', f'src="./assets/app.js?v={sha}"')
+              board_html.write_text(btext, encoding="utf-8")
           PY
 
       - name: Record deployed comparison snapshot

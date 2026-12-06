@@ -224,6 +224,31 @@ function formatPost(row, viewerId, isModerator) {
   };
 }
 
+function isAllowedMediaRedirectUrl(raw) {
+  if (typeof raw !== "string" || !raw) return false;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === "line-rangers-pvp-community-v2.n-yu1791.workers.dev" ||
+      host === "line-rangers-pvp-community-production.n-yu1791.workers.dev" ||
+      host === "line-rangers-fan.github.io"
+    ) {
+      return u.pathname.endsWith("/api/media");
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+const OWNER_LOCK_WINDOW_MS = 15 * 60 * 1000;
+const OWNER_MAX_FAILURES = 5;
+
+function cookieFlags(url) {
+  return url.protocol === "https:" ? "; Secure" : "";
+}
 function isWritableMonth(month, currentMonth) {
   if (!MONTH_RE.test(month)) return false;
   // Current month and Nov 2026 backfill month remain open; older archives (< 2026-11) are read-only.
@@ -241,18 +266,20 @@ export async function handleApiRequest(request, ctx) {
     return new Response(null, { status: 204, headers: cors });
   }
 
-  const secret = env.BOARD_ANON_COOKIE_SECRET || env.BOARD_SIGNING_SECRET || "local-dev-signing-secret-change-in-prod";
+  const configuredSecret = env.BOARD_ANON_COOKIE_SECRET || env.BOARD_SIGNING_SECRET || "";
+  if (!configuredSecret && env.DB) {
+    return jsonResponse({ error: "unavailable" }, 503, cors);
+  }
+  const secret = configuredSecret || "local-dev-signing-secret-change-in-prod";
   const ownerPasscode = String(env.BOARD_OWNER_ACCESS_TOKEN || "").trim();
   const ownerName = String(env.BOARD_OWNER_NAME || "LINEレンジャーは神ゲー");
   const cookies = parseCookies(request.headers.get("cookie"));
 
   async function resolveTokenClaims() {
     const headerViewer = request.headers.get("x-lr-viewer");
-    const queryViewer = url.searchParams.get("viewer");
     const cookieViewer = cookies.lr_viewer;
     const verified =
       (await verifyViewerToken(secret, headerViewer)) ||
-      (await verifyViewerToken(secret, queryViewer)) ||
       (await verifyViewerToken(secret, cookieViewer));
     const headerOwner = request.headers.get("x-lr-owner");
     const cookieOwner = cookies.lr_owner;
@@ -260,6 +287,12 @@ export async function handleApiRequest(request, ctx) {
       (await verifyOwnerToken(secret, headerOwner)) ||
       (await verifyOwnerToken(secret, cookieOwner));
     return { verified, isOwner };
+  }
+
+  function effectiveRole(storedRole, isOwner) {
+    if (isOwner) return "owner";
+    if (storedRole === "moderator") return "moderator";
+    return "user";
   }
 
   async function resolveSession({ readOnly = false, claims = null } = {}) {
@@ -274,10 +307,11 @@ export async function handleApiRequest(request, ctx) {
     }
     if (readOnly) {
       const existingRow = hasToken && store.getUserById ? await store.getUserById(verified.userId) : null;
+      const role = effectiveRole(existingRow?.role, isOwner);
       const userRow = existingRow
         ? {
             ...existingRow,
-            role: isOwner ? "owner" : existingRow.role,
+            role,
             name: isOwner ? ownerName : existingRow.name,
             display_name_set: isOwner ? 1 : existingRow.display_name_set,
           }
@@ -285,7 +319,7 @@ export async function handleApiRequest(request, ctx) {
             id: verified.userId,
             name: isOwner ? ownerName : `ゲスト-${verified.userId.slice(0, 4)}`,
             display_name_set: isOwner ? 1 : 0,
-            role: isOwner ? "owner" : "user",
+            role,
             badges_json: "[]",
           };
       return {
@@ -295,7 +329,13 @@ export async function handleApiRequest(request, ctx) {
         hasStoredUser: Boolean(existingRow),
       };
     }
-    const userRow = await store.ensureUser(verified.userId, isOwner ? ownerName : null, isOwner ? "owner" : null);
+    const rawUserRow = await store.ensureUser(verified.userId, isOwner ? ownerName : null, isOwner ? "owner" : null);
+    const userRow = {
+      ...rawUserRow,
+      role: effectiveRole(rawUserRow.role, isOwner),
+      name: isOwner ? ownerName : rawUserRow.name,
+      display_name_set: isOwner ? 1 : rawUserRow.display_name_set,
+    };
     return {
       user: userRow,
       isOwner,
@@ -314,7 +354,7 @@ export async function handleApiRequest(request, ctx) {
       const token = session.freshToken || (await issueViewerToken(secret, session.user.id));
       const sameOrigin = !request.headers.get("origin") || request.headers.get("origin") === url.origin;
       const setCookies = sameOrigin
-        ? [`lr_viewer=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`]
+        ? [`lr_viewer=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${cookieFlags(url)}`]
         : [];
       return jsonResponse({ viewerToken: token }, 200, cors, setCookies);
     }
@@ -360,8 +400,9 @@ export async function handleApiRequest(request, ctx) {
       const nowMonth = currentJstMonth();
       const claims = await resolveTokenClaims();
       const viewerId = claims.verified?.userId || null;
+      const isAnonPublic = url.searchParams.get("public") === "1" && !viewerId && !claims.isOwner;
       const [session, availableMonths, initialBoards, initialSeen] = await Promise.all([
-        resolveSession({ readOnly: true, claims }),
+        isAnonPublic ? Promise.resolve(null) : resolveSession({ readOnly: true, claims }),
         store.listAvailableMonths(nowMonth),
         store.listBoardsByMonth(nowMonth),
         viewerId ? store.getSeen(viewerId, nowMonth) : 0,
@@ -380,19 +421,25 @@ export async function handleApiRequest(request, ctx) {
           }
         }
       }
+      const boardIds = boards.map((b) => b.id);
       const seenUntil =
-        isFallbackMonth && session.hasStoredUser
+        !isAnonPublic && isFallbackMonth && session?.hasStoredUser
           ? await store.getSeen(session.user.id, activeMonth)
-          : session.hasStoredUser
+          : !isAnonPublic && session?.hasStoredUser
             ? initialSeen
             : 0;
       const summary = boards.length
-        ? await store.getMonthSummary(activeMonth, seenUntil, session.user.id)
+        ? await store.getMonthSummary(activeMonth, seenUntil, isAnonPublic ? "" : session.user.id, boardIds)
         : { videos: 0, comments: 0, unread: 0, featured: null };
-      const token = session.freshToken || (await issueViewerToken(secret, session.user.id));
+      const token = isAnonPublic ? null : session.freshToken || (await issueViewerToken(secret, session.user.id));
+      const respHeaders = {
+        ...cors,
+        ...(isFallbackMonth ? { "X-LR-Fallback-Month": "1" } : {}),
+        ...(isAnonPublic ? { "Cache-Control": "public, max-age=15, stale-while-revalidate=60" } : {}),
+      };
       return jsonResponse(
         {
-          unread: summary.unread,
+          unread: isAnonPublic ? 0 : summary.unread,
           videos: summary.videos,
           comments: summary.comments,
           featured: summary.featured,
@@ -404,7 +451,7 @@ export async function handleApiRequest(request, ctx) {
           viewerToken: token,
         },
         200,
-        isFallbackMonth ? { ...cors, "X-LR-Fallback-Month": "1" } : cors,
+        respHeaders,
       );
     }
 
@@ -413,9 +460,26 @@ export async function handleApiRequest(request, ctx) {
       if (!id || id.length > 128) return new Response("Bad Request", { status: 400, headers: cors });
       const post = await store.getPostById(id);
       if (!post || post.deleted) return new Response("Not Found", { status: 404, headers: cors });
+      if (post.hidden) {
+        const claims = await resolveTokenClaims();
+        const existingUser = claims.verified && store.getUserById ? await store.getUserById(claims.verified.userId) : null;
+        const role = effectiveRole(existingUser?.role, claims.isOwner);
+        if (role !== "owner" && role !== "moderator") {
+          return new Response("Not Found", { status: 404, headers: cors });
+        }
+      }
       if (post.media_key && media) {
         const rangeHeader = request.headers.get("range");
         const obj = await media.get(post.media_key, rangeHeader);
+        if (obj?.rangeInvalid) {
+          return new Response("Range Not Satisfiable", {
+            status: 416,
+            headers: {
+              ...cors,
+              "Content-Range": `bytes */${obj.totalSize ?? 0}`,
+            },
+          });
+        }
         if (obj) {
           const headers = new Headers({
             ...cors,
@@ -443,7 +507,7 @@ export async function handleApiRequest(request, ctx) {
           });
         }
       }
-      if (post.media_remote_url && /^https:\/\/[a-z0-9.-]+\/api\/media\?/i.test(post.media_remote_url)) {
+      if (isAllowedMediaRedirectUrl(post.media_remote_url)) {
         return new Response(null, {
           status: 302,
           headers: { ...cors, Location: post.media_remote_url },
@@ -459,22 +523,60 @@ export async function handleApiRequest(request, ctx) {
       if (!ownerPasscode) {
         return jsonResponse({ error: "unavailable" }, 503, cors);
       }
+      const clientIp =
+        request.headers.get("cf-connecting-ip") ||
+        request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        "local";
+      const rateKey = `ratelimit:owner:${clientIp.slice(0, 64)}`;
+      const nowMs = Date.now();
+      const rateEntry = (await store.getMetadataCache(rateKey).catch(() => null)) || { count: 0, resetAt: 0 };
+      if (rateEntry.resetAt > nowMs && rateEntry.count >= OWNER_MAX_FAILURES) {
+        return jsonResponse({ error: "rate_limited" }, 429, cors);
+      }
       const body = await readJsonBody(request, 2048);
       const key = typeof body.key === "string" ? body.key.trim() : "";
       if (!key || !timingSafeEqualStrings(key, ownerPasscode)) {
+        const nextCount = rateEntry.resetAt > nowMs ? rateEntry.count + 1 : 1;
+        const nextReset = rateEntry.resetAt > nowMs ? rateEntry.resetAt : nowMs + OWNER_LOCK_WINDOW_MS;
+        await store.setMetadataCache(rateKey, { count: nextCount, resetAt: nextReset }).catch(() => {});
         return jsonResponse({ error: "forbidden" }, 403, cors);
+      }
+      if (rateEntry.count > 0) {
+        await store.setMetadataCache(rateKey, { count: 0, resetAt: 0 }).catch(() => {});
       }
       const session = await resolveSession();
       await store.updateUserRole(session.user.id, "owner", ownerName);
       const ownerToken = await issueOwnerToken(secret);
       const sameOrigin = !request.headers.get("origin") || request.headers.get("origin") === url.origin;
       const setCookies = sameOrigin
-        ? [`lr_owner=${encodeURIComponent(ownerToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600`]
+        ? [`lr_owner=${encodeURIComponent(ownerToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600${cookieFlags(url)}`]
         : [];
       return jsonResponse({ ok: true, ownerToken, role: "owner", name: ownerName }, 200, cors, setCookies);
     }
 
     if (path === "/api/board" && request.method === "GET") {
+      if (url.searchParams.get("admin") === "1") {
+        const session = await resolveSession({ readOnly: true });
+        const role = session.user.role || "user";
+        if (role !== "owner" && role !== "moderator") return jsonResponse({ error: "forbidden" }, 403, cors);
+        const adminState = await store.getAdminData();
+        return jsonResponse(adminState, 200, cors);
+      }
+
+      const repliesFor = url.searchParams.get("replies");
+      if (repliesFor) {
+        const session = await resolveSession({ readOnly: true });
+        const role = session.user.role || "user";
+        const isMod = role === "owner" || role === "moderator";
+        const replyAfter = url.searchParams.get("replyAfter") || "";
+        const { posts, nextAfter } = await store.listReplies(repliesFor, replyAfter, session.user.id, isMod);
+        return jsonResponse(
+          { posts: posts.map((r) => formatPost(r, session.user.id, isMod)), nextAfter },
+          200,
+          cors,
+        );
+      }
+
       const nowMonth = currentJstMonth();
       const monthParam = String(url.searchParams.get("month") || "").trim();
       let month = MONTH_RE.test(monthParam) ? monthParam : nowMonth;
@@ -500,23 +602,6 @@ export async function handleApiRequest(request, ctx) {
       }
       const role = session.user.role || "user";
       const isMod = role === "owner" || role === "moderator";
-
-      if (url.searchParams.get("admin") === "1") {
-        if (!isMod) return jsonResponse({ error: "forbidden" }, 403, cors);
-        const adminState = await store.getAdminData();
-        return jsonResponse(adminState, 200, cors);
-      }
-
-      const repliesFor = url.searchParams.get("replies");
-      if (repliesFor) {
-        const replyAfter = url.searchParams.get("replyAfter") || "";
-        const { posts, nextAfter } = await store.listReplies(repliesFor, replyAfter, session.user.id, isMod);
-        return jsonResponse(
-          { posts: posts.map((r) => formatPost(r, session.user.id, isMod)), nextAfter },
-          200,
-          cors,
-        );
-      }
 
       const requestedBoard = String(url.searchParams.get("board") || "").trim();
       const activeBoardRow = boards.find((b) => b.id === requestedBoard) || boards[0] || null;
@@ -570,7 +655,7 @@ export async function handleApiRequest(request, ctx) {
             : store.listPosts(boardId, { sort, offset, cursor, viewerId: session.user.id, isMod }),
           store.getPollSummary(boardId),
           session.hasStoredUser ? store.getUserPollVotes(boardId, session.user.id) : [],
-          store.getBoardStats(boardId, month, previousSeen, jstDayStartMs()),
+          store.getBoardStats(boardId, month, previousSeen, jstDayStartMs(), session.user.id),
         ]);
         if (videoId || groupId) {
           videoPost = threadResult.video ? formatPost(threadResult.video, session.user.id, isMod) : null;
@@ -812,6 +897,13 @@ export async function handleApiRequest(request, ctx) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (!checkImageMagic(bytes, file.type)) return jsonResponse({ error: "invalid_media" }, 400, cors);
 
+      if (requestId && store.findPostByRequestId) {
+        const existingId = await store.findPostByRequestId(boardId, session.user.id, requestId);
+        if (existingId) {
+          return jsonResponse({ id: existingId }, 200, cors);
+        }
+      }
+
       const postId = crypto.randomUUID();
       const mediaKey = `media/${postId}`;
       await media.put(mediaKey, bytes, file.type);
@@ -881,7 +973,7 @@ export async function handleApiRequest(request, ctx) {
       const uploadId = String(url.searchParams.get("id") || "");
       const partNum = Number.parseInt(url.searchParams.get("part") || "0", 10);
       const upload = await store.getUploadSession(uploadId);
-      if (!upload || upload.user_id !== session.user.id || upload.status !== "pending") {
+      if (!upload || upload.user_id !== session.user.id || upload.status !== "pending" || (upload.expires_at && upload.expires_at < Date.now())) {
         return jsonResponse({ error: "upload_expired" }, 404, cors);
       }
       if (!Number.isInteger(partNum) || partNum < 1 || partNum > upload.parts_total) {
@@ -899,10 +991,23 @@ export async function handleApiRequest(request, ctx) {
     if (path === "/api/upload/complete" && request.method === "POST") {
       if (!isWriteOriginAllowed(request, url, env)) return jsonResponse({ error: "forbidden" }, 403, cors);
       const session = await resolveSession();
+      const flags = await store.getFlags(FLAGS_DEFAULT);
+      if (flags.readOnly) return jsonResponse({ error: "read_only" }, 403, cors);
+      if (!flags.commentsEnabled || !flags.videoUploadEnabled) return jsonResponse({ error: "feature_disabled" }, 403, cors);
       const body = await readJsonBody(request, 2048);
       const uploadId = String(body.id || "");
       const upload = await store.getUploadSession(uploadId);
       if (!upload || upload.user_id !== session.user.id) {
+        return jsonResponse({ error: "upload_expired" }, 404, cors);
+      }
+      if (upload.status === "completed") {
+        const existingId =
+          (upload.request_id && store.findPostByRequestId
+            ? await store.findPostByRequestId(upload.board_id, session.user.id, upload.request_id)
+            : null) || upload.group_id || upload.id;
+        return jsonResponse({ id: existingId }, 200, cors);
+      }
+      if (upload.status !== "pending" || (upload.expires_at && upload.expires_at < Date.now())) {
         return jsonResponse({ error: "upload_expired" }, 404, cors);
       }
       const uploadedParts = JSON.parse(upload.uploaded_parts_json || "[]");
@@ -934,6 +1039,9 @@ export async function handleApiRequest(request, ctx) {
     return jsonResponse({ error: "not_found" }, 404, cors);
   } catch (err) {
     const status = err?.status && Number.isInteger(err.status) ? err.status : 500;
+    if (status >= 500) {
+      console.error("[community-api] unhandled error:", path, err?.message || "unknown");
+    }
     const code = status >= 500 ? "unavailable" : err.message || "unavailable";
     return jsonResponse({ error: code }, status, cors);
   }

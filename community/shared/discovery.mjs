@@ -230,10 +230,14 @@ async function loadLericoCatalog(fetchImpl = fetch) {
   if (catalogInFlight) return catalogInFlight;
   catalogInFlight = (async () => {
     const hdrs = { accept: "application/json", origin: "https://rangers.lerico.net" };
+    const fetchOpts = {
+      headers: hdrs,
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+    };
     const [bRes, sRes, tRes] = await Promise.all([
-      fetchImpl(LERICO_BASICS_URL, { headers: hdrs }),
-      fetchImpl(LERICO_SKILLS_URL, { headers: hdrs }),
-      fetchImpl(LERICO_TRANSLATE_URL, { headers: hdrs }),
+      fetchImpl(LERICO_BASICS_URL, fetchOpts),
+      fetchImpl(LERICO_SKILLS_URL, fetchOpts),
+      fetchImpl(LERICO_TRANSLATE_URL, fetchOpts),
     ]);
     if (!bRes.ok || !sRes.ok || !tRes.ok) {
       return null;
@@ -352,7 +356,8 @@ export async function seedStoreFromSnapshots(store, charactersPayload, archivePa
 }
 
 export async function refreshRegistryFromGitHubPages(store, baseUrl = GITHUB_PAGES_BASE) {
-  const charsRes = await fetch(`${baseUrl}/community_characters.json`, { headers: { accept: "application/json" } });
+  const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined;
+  const charsRes = await fetch(`${baseUrl}/community_characters.json`, { headers: { accept: "application/json" }, signal });
   if (!charsRes.ok) return { updated: false, status: charsRes.status };
   const chars = await charsRes.json();
   const list = Array.isArray(chars.characters) ? chars.characters : [];
@@ -369,7 +374,10 @@ export async function refreshRegistryFromGitHubPages(store, baseUrl = GITHUB_PAG
 
   let details = null;
   if (prevState?.idsSig !== idsSig) {
-    const detailsRes = await fetch(`${baseUrl}/community_ranger_details.json`, { headers: { accept: "application/json" } });
+    const detailsRes = await fetch(`${baseUrl}/community_ranger_details.json`, {
+      headers: { accept: "application/json" },
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+    });
     details = detailsRes.ok ? await detailsRes.json() : null;
   }
   await seedStoreFromSnapshots(store, chars, null, details);

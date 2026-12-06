@@ -103,7 +103,12 @@ export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fet
     }
 
     // Serve docs/ under /line-rangers-pvp/ (matching GitHub Pages base path) as well as /
-    let relPath = decodeURIComponent(url.pathname);
+    let relPath;
+    try {
+      relPath = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response("Bad Request", { status: 400 });
+    }
     if (relPath === "/") {
       return new Response(null, { status: 302, headers: { Location: "/line-rangers-pvp/" } });
     }
@@ -123,8 +128,13 @@ export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fet
       return new Response("Forbidden", { status: 403 });
     }
 
-    const fullPath = path.resolve(DOCS_DIR, relPath);
-    if (!fullPath.startsWith(path.resolve(DOCS_DIR)) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+    const docsRoot = path.resolve(DOCS_DIR);
+    const fullPath = path.resolve(docsRoot, relPath);
+    if (
+      (fullPath !== docsRoot && !fullPath.startsWith(docsRoot + path.sep)) ||
+      !fs.existsSync(fullPath) ||
+      fs.statSync(fullPath).isDirectory()
+    ) {
       return new Response("Not Found", { status: 404 });
     }
     const ext = path.extname(fullPath).toLowerCase();
@@ -144,8 +154,18 @@ export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fet
       const fullUrl = new URL(req.url || "/", origin);
       const hasBody = req.method !== "GET" && req.method !== "HEAD";
       const chunks = [];
+      let bodyBytes = 0;
+      const MAX_REQ_BODY_BYTES = 20 * 1024 * 1024;
       if (hasBody) {
-        for await (const chunk of req) chunks.push(chunk);
+        for await (const chunk of req) {
+          bodyBytes += chunk.length;
+          if (bodyBytes > MAX_REQ_BODY_BYTES) {
+            res.statusCode = 413;
+            res.end("Payload Too Large");
+            return;
+          }
+          chunks.push(chunk);
+        }
       }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {

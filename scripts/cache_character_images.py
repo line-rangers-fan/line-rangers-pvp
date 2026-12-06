@@ -10,6 +10,7 @@ an exact same-unit local path to the public JSON.
 from __future__ import annotations
 
 import hashlib
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.client import HTTPException
 from pathlib import Path
@@ -232,8 +233,12 @@ def cache_character_images(data: dict) -> dict[str, int]:
                         refresh_updated += 1
                     elif result == "unavailable":
                         refresh_unavailable += 1
-                except Exception:
+                except Exception as exc:  # noqa: BLE001
                     # An optional asset must never reject already validated data.
+                    print(
+                        f"[ASSETS] optional fetch skipped ({futures[future]}): {type(exc).__name__}",
+                        file=sys.stderr,
+                    )
                     if futures[future] == "refresh":
                         refresh_unavailable += 1
 
@@ -259,8 +264,12 @@ def cache_character_images(data: dict) -> dict[str, int]:
 
 def _atomic_save(path: Path, value: dict) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
-    collector.save_json(temporary, value)
-    temporary.replace(path)
+    try:
+        collector.save_json(temporary, value)
+        temporary.replace(path)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def main() -> None:

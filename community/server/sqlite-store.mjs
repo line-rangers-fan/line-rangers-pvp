@@ -87,10 +87,16 @@ export function createFsMediaStore(mediaDir, seedMediaDir) {
       if (!target || !fs.existsSync(target)) return null;
       const stat = fs.statSync(target);
       const total = stat.size;
-      if (rangeHeader && /^bytes=(\d+)-(\d*)$/.test(rangeHeader)) {
-        const [, startStr, endStr] = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader);
-        const start = Math.min(Number(startStr), total - 1);
-        const end = endStr ? Math.min(Number(endStr), total - 1) : total - 1;
+      if (rangeHeader) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader.trim());
+        if (!match || total === 0) {
+          return { rangeInvalid: true, totalSize: total };
+        }
+        const start = Number(match[1]);
+        const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+        if (start >= total || end < start) {
+          return { rangeInvalid: true, totalSize: total };
+        }
         const length = end - start + 1;
         const buf = Buffer.alloc(length);
         const fd = fs.openSync(target, "r");

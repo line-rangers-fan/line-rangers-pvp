@@ -83,9 +83,21 @@ const COMMUNITY_ENTRY_COPY = {
   },
 };
 
+const ALLOWED_COMMUNITY_API_HOSTS = Object.freeze(
+  new Set([
+    "line-rangers-pvp-community-v2.n-yu1791.workers.dev",
+    "line-rangers-pvp-community-production.n-yu1791.workers.dev",
+    "line-rangers-fan.github.io",
+  ]),
+);
+const VISIBILITY_REFRESH_COOLDOWN_MS = 60 * 1000;
+
 let communityEntryLanguage = resolveInitialLanguage();
 let communityEntryInFlight = null;
+let staticEntryPromise = null;
+let cachedEntryConfig = null;
 let lastRenderedState = null;
+let lastVisibilityLoadAt = 0;
 
 function resolveInitialLanguage() {
   let saved = "";
@@ -157,14 +169,14 @@ async function fetchJsonSafe(url, headers = {}, cacheMode = "no-cache") {
   }
 }
 
-function allowedApiOrigin(raw) {
+function allowedApiOrigin(raw, { allowLocalOnly = false } = {}) {
   if (!raw || typeof raw !== "string") return null;
   try {
     const u = new URL(raw.trim());
-    if (u.protocol === "https:" && (u.hostname.endsWith(".workers.dev") || u.hostname === "line-rangers-fan.github.io")) {
+    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
       return u.origin;
     }
-    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+    if (!allowLocalOnly && u.protocol === "https:" && ALLOWED_COMMUNITY_API_HOSTS.has(u.hostname.toLowerCase())) {
       return u.origin;
     }
   } catch {
@@ -212,43 +224,48 @@ function writeCachedEntryState(state) {
 }
 
 async function resolveStaticEntryState() {
-  const chars = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.charactersPath, {}, "no-cache");
-  const list = Array.isArray(chars?.characters) ? chars.characters : [];
-  if (!list.length) return null;
+  if (staticEntryPromise) return staticEntryPromise;
+  staticEntryPromise = (async () => {
+    const chars = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.charactersPath, {}, "no-cache");
+    const list = Array.isArray(chars?.characters) ? chars.characters : [];
+    if (!list.length) return null;
 
-  const months = [...new Set(list.map((c) => c.releaseMonth).filter(Boolean))].sort((a, b) => b.localeCompare(a));
-  const currentMonth = chars.currentMonth || months[0];
-  const displayMonth = list.some((c) => c.releaseMonth === currentMonth) ? currentMonth : months[0];
-  const monthChars = list.filter((c) => c.releaseMonth === displayMonth);
+    const months = [...new Set(list.map((c) => c.releaseMonth).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+    const currentMonth = chars.currentMonth || months[0];
+    const displayMonth = list.some((c) => c.releaseMonth === currentMonth) ? currentMonth : months[0];
+    const monthChars = list.filter((c) => c.releaseMonth === displayMonth);
 
-  return {
-    month: displayMonth,
-    currentMonth,
-    isFallbackMonth: displayMonth !== currentMonth,
-    unread: 0,
-    videos: 0,
-    comments: 0,
-    featured: null,
-    topics: monthChars.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics).map((c) => ({
-      id: `${c.releaseMonth}:${c.id}`,
-      month: c.releaseMonth,
-      character: c.id,
-      name: c.name,
-      nameEn: c.nameEn,
-      nameZh: c.nameZh,
-      nameTh: c.nameTh,
-      image: c.image,
-      adoptionRate: c.adoptionRate ?? null,
-    })),
-  };
+    return {
+      month: displayMonth,
+      currentMonth,
+      isFallbackMonth: displayMonth !== currentMonth,
+      unread: 0,
+      videos: 0,
+      comments: 0,
+      featured: null,
+      topics: monthChars.slice(0, COMMUNITY_BOARD_ENTRY_CONFIG.maxTopics).map((c) => ({
+        id: `${c.releaseMonth}:${c.id}`,
+        month: c.releaseMonth,
+        character: c.id,
+        name: c.name,
+        nameEn: c.nameEn,
+        nameZh: c.nameZh,
+        nameTh: c.nameTh,
+        image: c.image,
+        adoptionRate: c.adoptionRate ?? null,
+      })),
+    };
+  })().finally(() => {
+    staticEntryPromise = null;
+  });
+  return staticEntryPromise;
 }
 
 async function resolveEntryState() {
   const localOrigin = location.hostname === "127.0.0.1" || location.hostname === "localhost" ? "" : null;
-  const qpApi = allowedApiOrigin(new URLSearchParams(location.search).get("api"));
+  const qpApi = allowedApiOrigin(new URLSearchParams(location.search).get("api"), { allowLocalOnly: true });
   const initialApiBase = qpApi ?? localOrigin ?? DEFAULT_COMMUNITY_API_BASE;
 
-  const cfgPromise = fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.configPath, {}, "no-cache");
   const headers = {};
   const v = getSavedViewer();
   if (v) headers["X-LR-Viewer"] = v;
@@ -270,11 +287,14 @@ async function resolveEntryState() {
     return out;
   }
 
-  const cfg = await cfgPromise;
-  const cfgApi = allowedApiOrigin(cfg?.apiBaseUrl);
+  if (!cachedEntryConfig) {
+    cachedEntryConfig = await fetchJsonSafe(COMMUNITY_BOARD_ENTRY_CONFIG.configPath, {}, "no-cache");
+  }
+  const cfgApi = allowedApiOrigin(cachedEntryConfig?.apiBaseUrl);
   if (cfgApi && cfgApi !== initialApiBase) {
     const retryLive = await fetchJsonSafe(`${cfgApi}/api/activity?public=1`, headers, "default");
     if (retryLive && Array.isArray(retryLive.topics) && retryLive.topics.length) {
+      if (retryLive.viewerToken) saveViewer(retryLive.viewerToken);
       const out = {
         month: retryLive.month || retryLive.currentMonth,
         currentMonth: retryLive.currentMonth,
@@ -335,6 +355,7 @@ function renderEntryWidget(state) {
   heading.className = "community-board-entry-heading";
   const marker = document.createElement("span");
   marker.className = "community-board-entry-marker";
+  marker.setAttribute("aria-hidden", "true");
   marker.textContent = "●";
   heading.appendChild(marker);
 
@@ -504,7 +525,13 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted) void loadCommunityActivity();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void loadCommunityActivity();
+  if (document.visibilityState === "visible") {
+    const now = Date.now();
+    if (now - lastVisibilityLoadAt >= VISIBILITY_REFRESH_COOLDOWN_MS) {
+      lastVisibilityLoadAt = now;
+      void loadCommunityActivity();
+    }
+  }
 });
 
 void loadCommunityActivity();

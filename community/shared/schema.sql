@@ -59,7 +59,10 @@ CREATE TABLE IF NOT EXISTS posts (
 
 CREATE INDEX IF NOT EXISTS idx_posts_board ON posts (board_id, parent_id, deleted, hidden, pinned DESC, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_parent ON posts (parent_id, deleted, hidden, created_at ASC, id ASC);
+CREATE INDEX IF NOT EXISTS idx_posts_media_group ON posts (board_id, media_group) WHERE media_group IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_posts_moderation ON posts (deleted, hidden, reports_count DESC, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_request_id ON posts (board_id, user_id, request_id) WHERE request_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_users_admin ON users (display_name_set, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS post_reactions (
   post_id TEXT NOT NULL,
@@ -112,6 +115,8 @@ CREATE TABLE IF NOT EXISTS upload_sessions (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_upload_sessions_user_req ON upload_sessions (user_id, request_id) WHERE request_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS flags (
   key TEXT PRIMARY KEY,

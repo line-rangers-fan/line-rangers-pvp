@@ -45,6 +45,10 @@ jobs:
           fi
           response="$(curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts?per_page=50")"
           account_id="$(printf '%s' "$response" | jq -er '.result | if length >= 1 then .[0].id else error("No Cloudflare account found") end')"
+          if [[ ! "$account_id" =~ ^[a-f0-9]{32}$ ]]; then
+            echo "Invalid Cloudflare account ID format."
+            exit 1
+          fi
           echo "account_id=$account_id" >> "$GITHUB_OUTPUT"
 
       - name: Provision or resolve D1 and R2 for v2 Worker

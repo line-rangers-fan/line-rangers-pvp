@@ -195,6 +195,8 @@ class _DeadlineSocketReader(io.RawIOBase):
         # the full idle timeout when another byte of framing arrives.
         self.sock.settimeout(min(self.timeout, remaining))
         count = self.raw.readinto(buffer)
+        if count == 0:
+            return 0
         if monotonic() >= self.deadline:
             raise TimeoutError("Source response read timed out.")
         return count
@@ -245,10 +247,31 @@ class SourceHTTPSHandler(HTTPSHandler):
 SOURCE_OPENER = build_opener(SourceOnlyRedirectHandler(), SourceHTTPSHandler())
 
 
+COMPACT_JSON_STEMS = frozenset(
+    {
+        "character_usage",
+        "character_usage_history",
+        "character_usage_cross_sample_history",
+    }
+)
+
+
+def _should_write_compact(path: Path) -> bool:
+    name = path.name
+    for stem in COMPACT_JSON_STEMS:
+        if name == f"{stem}.json" or name.startswith(f"{stem}.json."):
+            return True
+    return False
+
+
 def save_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as file:
-        json.dump(value, file, ensure_ascii=False, indent=2)
+    compact = _should_write_compact(path)
+    with path.open("w", encoding="utf-8", newline="\n") as file:
+        if compact:
+            json.dump(value, file, ensure_ascii=False, separators=(",", ":"))
+        else:
+            json.dump(value, file, ensure_ascii=False, indent=2)
         file.write("\n")
         file.flush()
         os.fsync(file.fileno())
@@ -1116,7 +1139,7 @@ def scrape() -> dict:
         )
         diagnostics.update(ranking_diagnostics)
         diagnostics["detail_fetches_requested"] = len(mids)
-        diagnostics["detail_fetch_failures"] = []
+        diagnostics["detail_fetch_failures"] = list(recheck_failures)
         valid_mids = {str(player.get("mid")) for player in players}
         pending_content_recheck = list(
             dict.fromkeys(
@@ -1367,10 +1390,46 @@ def _occurrence_delta(current_value: object, previous_value: object | None) -> i
     return current_count - previous_count
 
 
+def _build_reference_index(reference: dict | None) -> dict | None:
+    """Pre-index one history snapshot for O(1) character and equipment lookups."""
+    if not isinstance(reference, dict):
+        return None
+    reference_time = _parse_history_time(reference.get("updated_at"))
+    chars_by_code: dict[str, dict] = {}
+    equip_by_char: dict[str, dict[str, dict[str, dict] | None]] = {}
+    for row in reference.get("characters", []):
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get("unit_code") or "")
+        if not code:
+            continue
+        chars_by_code[code] = row
+        rankings = row.get("equipment_rankings")
+        char_equip: dict[str, dict[str, dict] | None] = {}
+        if isinstance(rankings, dict):
+            for eq_type, category in rankings.items():
+                if isinstance(category, dict) and isinstance(category.get("items"), list):
+                    char_equip[eq_type] = {
+                        str(item.get("item_code")): item
+                        for item in category["items"]
+                        if isinstance(item, dict) and item.get("item_code")
+                    }
+                else:
+                    char_equip[eq_type] = None
+        equip_by_char[code] = char_equip
+    return {
+        "updated_at": reference.get("updated_at"),
+        "time": reference_time,
+        "chars": chars_by_code,
+        "equip": equip_by_char,
+    }
+
+
 def _period_change(
     current_row: dict,
     reference: dict | None,
     current_time: datetime | None,
+    reference_index: dict | None = None,
 ) -> dict:
     """Build one period result with an explicit comparable flag."""
     result = {
@@ -1383,13 +1442,17 @@ def _period_change(
     if not reference:
         return result
 
-    reference_time = _parse_history_time(reference.get("updated_at"))
-    old_rows = {
-        str(row.get("unit_code")): row
-        for row in reference.get("characters", [])
-        if isinstance(row, dict) and row.get("unit_code")
-    }
-    old = old_rows.get(str(current_row.get("unit_code")))
+    if reference_index is not None:
+        reference_time = reference_index["time"]
+        old = reference_index["chars"].get(str(current_row.get("unit_code")))
+    else:
+        reference_time = _parse_history_time(reference.get("updated_at"))
+        old_rows = {
+            str(row.get("unit_code")): row
+            for row in reference.get("characters", [])
+            if isinstance(row, dict) and row.get("unit_code")
+        }
+        old = old_rows.get(str(current_row.get("unit_code")))
     if reference_time is None or current_time is None:
         return result
 
@@ -1425,6 +1488,7 @@ def _equipment_period_change(
     unit_code: str,
     equipment_type: str,
     current_time: datetime | None,
+    reference_index: dict | None = None,
 ) -> dict:
     """Compare one equipment item with the verified period snapshot.
 
@@ -1440,15 +1504,27 @@ def _equipment_period_change(
         "from_updated_at": None,
         "interval_minutes": None,
     }
-    reference_time = _parse_history_time(reference.get("updated_at")) if reference else None
+    reference_time = (
+        reference_index["time"]
+        if reference_index is not None
+        else (_parse_history_time(reference.get("updated_at")) if reference else None)
+    )
     if reference_time is None or current_time is None:
         return result
 
-    reference_character = _find_history_character(reference, unit_code)
+    if reference_index is not None:
+        reference_character = reference_index["chars"].get(unit_code)
+    else:
+        reference_character = _find_history_character(reference, unit_code)
     if reference_character is None:
         # A character absent from a valid snapshot proves all of its equipment
         # counts were zero at that baseline, just like the character count.
         old_item = None
+    elif reference_index is not None:
+        eq_map = reference_index["equip"].get(unit_code, {}).get(equipment_type)
+        if eq_map is None:
+            return result
+        old_item = eq_map.get(str(current_item.get("item_code") or ""))
     else:
         rankings = reference_character.get("equipment_rankings")
         category = rankings.get(equipment_type) if isinstance(rankings, dict) else None
@@ -1488,10 +1564,12 @@ def _attach_equipment_comparison(
     previous_row: dict | None,
     period_references: dict[str, dict | None],
     current_time: datetime | None,
+    period_indexes: dict[str, dict | None] | None = None,
 ) -> None:
     """Attach hourly and day/week/month rank changes to every equipment item."""
     previous_rankings = previous_row.get("equipment_rankings", {}) if isinstance(previous_row, dict) else {}
     current_rankings = current_row.get("equipment_rankings", {})
+    unit_code = str(current_row.get("unit_code") or "")
     for equipment_type in EQUIPMENT_TYPES:
         category = current_rankings.get(equipment_type)
         items = category.get("items") if isinstance(category, dict) else None
@@ -1528,9 +1606,10 @@ def _attach_equipment_comparison(
                     name: _equipment_period_change(
                         item,
                         reference,
-                        str(current_row.get("unit_code") or ""),
+                        unit_code,
                         equipment_type,
                         current_time,
+                        period_indexes.get(name) if period_indexes else None,
                     )
                     for name, reference in period_references.items()
                 },
@@ -1547,6 +1626,10 @@ def add_previous_comparison(
     period_references = {
         name: _period_reference(history, current_time, seconds, name)
         for name, seconds in RANK_COMPARISON_PERIODS.items()
+    }
+    period_indexes = {
+        name: _build_reference_index(reference)
+        for name, reference in period_references.items()
     }
     period_summary = {
         name: {
@@ -1575,7 +1658,7 @@ def add_previous_comparison(
             row["change"] = {"new": True}
             if history is not None:
                 row["change"]["periods"] = {
-                    name: _period_change(row, reference, current_time)
+                    name: _period_change(row, reference, current_time, period_indexes[name])
                     for name, reference in period_references.items()
                 }
                 _attach_equipment_comparison(
@@ -1583,6 +1666,7 @@ def add_previous_comparison(
                     None,
                     period_references,
                     current_time,
+                    period_indexes,
                 )
         return data
 
@@ -1617,7 +1701,7 @@ def add_previous_comparison(
         }
         if history is not None:
             row["change"]["periods"] = {
-                name: _period_change(row, reference, current_time)
+                name: _period_change(row, reference, current_time, period_indexes[name])
                 for name, reference in period_references.items()
             }
             _attach_equipment_comparison(
@@ -1625,6 +1709,7 @@ def add_previous_comparison(
                 old,
                 period_references,
                 current_time,
+                period_indexes,
             )
 
     # New characters still carry explicit period entries so consumers can
@@ -2203,6 +2288,9 @@ def health_summary(data: dict) -> dict:
                 metadata.get("translation_fetch_failed", False)
             ),
         }
+    assets = data.get("character_assets")
+    if isinstance(assets, dict):
+        summary["character_assets"] = dict(assets)
     return summary
 
 
@@ -2210,12 +2298,17 @@ def write_outputs(data: dict, history: dict) -> None:
     temporary_output = OUTPUT_PATH.with_suffix(".json.tmp")
     temporary_history = HISTORY_PATH.with_suffix(".json.tmp")
     temporary_health = HEALTH_PATH.with_suffix(".json.tmp")
-    save_json(temporary_output, data)
-    save_json(temporary_history, history)
-    save_json(temporary_health, health_summary(data))
-    temporary_history.replace(HISTORY_PATH)
-    temporary_output.replace(OUTPUT_PATH)
-    temporary_health.replace(HEALTH_PATH)
+    try:
+        save_json(temporary_output, data)
+        save_json(temporary_history, history)
+        save_json(temporary_health, health_summary(data))
+        temporary_history.replace(HISTORY_PATH)
+        temporary_output.replace(OUTPUT_PATH)
+        temporary_health.replace(HEALTH_PATH)
+    except Exception:
+        for tmp in (temporary_output, temporary_history, temporary_health):
+            tmp.unlink(missing_ok=True)
+        raise
 
 
 def dump_detail_failure_summary(

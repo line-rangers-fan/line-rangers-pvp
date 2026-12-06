@@ -143,11 +143,18 @@ def compact_snapshot_from_published(payload: object, current_time: datetime) -> 
     return snapshot if _usable_snapshot(snapshot, current_time) else None
 
 
-def recent_git_snapshots(data: dict, limit: int = RECENT_GIT_VERSIONS) -> list[dict]:
+def recent_git_snapshots(
+    data: dict,
+    limit: int = RECENT_GIT_VERSIONS,
+    *,
+    needed_periods: list[str] | None = None,
+) -> list[dict]:
     """Recover recent valid publications during first-time/history bootstrap."""
     if limit <= 0:
         return []
     current_time = _current_time(data)
+    cutoff_time = current_time - timedelta(days=scraper.HISTORY_CLOSE_RETENTION_DAYS + 2)
+    remaining_periods = set(needed_periods or [])
     try:
         history = subprocess.run(
             ["git", "log", f"-n{limit}", "--format=%H", "--", DATA_PATH.as_posix()],
@@ -182,6 +189,27 @@ def recent_git_snapshots(data: dict, limit: int = RECENT_GIT_VERSIONS) -> list[d
         snapshot = compact_snapshot_from_published(payload, current_time)
         if snapshot is not None:
             snapshots.append(snapshot)
+            snap_time = scraper._parse_history_time(snapshot.get("updated_at"))
+            if snap_time is not None:
+                if snap_time.tzinfo is None:
+                    snap_time = snap_time.replace(tzinfo=timezone.utc)
+                if remaining_periods:
+                    probe = {"snapshots": snapshots}
+                    remaining_periods = {
+                        p
+                        for p in remaining_periods
+                        if scraper._period_reference(
+                            probe,
+                            current_time,
+                            scraper.RANK_COMPARISON_PERIODS[p],
+                            p,
+                        )
+                        is None
+                    }
+                    if not remaining_periods:
+                        break
+                if snap_time < cutoff_time:
+                    break
     return snapshots
 
 
@@ -242,8 +270,12 @@ def rebuild_comparisons(data: dict, history: dict | None) -> tuple[dict, dict]:
 
 def _atomic_save(path: Path, value: object) -> None:
     temporary = path.with_name(f"{path.name}.tmp")
-    scraper.save_json(temporary, value)
-    temporary.replace(path)
+    try:
+        scraper.save_json(temporary, value)
+        temporary.replace(path)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def main() -> None:
@@ -263,12 +295,13 @@ def main() -> None:
         merged = merge_history_sources(
             data,
             merged,
-            extra_snapshots=recent_git_snapshots(data),
+            extra_snapshots=recent_git_snapshots(data, needed_periods=missing),
         )
     data, cross_history = rebuild_comparisons(data, merged)
     health = scraper.health_summary(data)
 
     _atomic_save(CROSS_SAMPLE_HISTORY_PATH, cross_history)
+    _atomic_save(PUBLIC_HISTORY_PATH, cross_history)
     _atomic_save(DATA_PATH, data)
     _atomic_save(HEALTH_PATH, health)
 

@@ -23,8 +23,25 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlencode, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+ALLOWED_FETCH_HOSTS = frozenset({"rangers.lerico.net", "notice2.line.me"})
+
+
+def _is_allowed_fetch_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and (parsed.hostname or "").lower() in ALLOWED_FETCH_HOSTS
+
+
+class _AllowedHostRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _is_allowed_fetch_url(newurl):
+            raise ValueError(f"Blocked redirect to untrusted URL: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_SAFE_OPENER = build_opener(_AllowedHostRedirectHandler())
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGISTRY_PATH = ROOT / "docs" / "data" / "community_characters.json"
@@ -156,7 +173,12 @@ SKILL_ACTION_LABELS = {
 }
 
 
-def fetch_json(url: str, *, timeout: int = 25, attempts: int = 3, sleep_fn=time.sleep, opener=urlopen) -> Any:
+def fetch_json(url: str, *, timeout: int = 25, attempts: int = 3, sleep_fn=time.sleep, opener=None) -> Any:
+    if opener is None and not _is_allowed_fetch_url(url):
+        raise ValueError(f"Untrusted URL blocked: {url}")
+    parsed_host = (urlparse(url).hostname or "").lower()
+    origin_hdr = "https://rangers.lerico.net" if parsed_host == "rangers.lerico.net" else "https://notice2.line.me"
+    open_fn = opener or _SAFE_OPENER.open
     last_err: Exception | None = None
     for attempt in range(attempts):
         req = Request(
@@ -164,11 +186,11 @@ def fetch_json(url: str, *, timeout: int = 25, attempts: int = 3, sleep_fn=time.
             headers={
                 "User-Agent": USER_AGENT,
                 "Accept": "application/json, text/plain, */*",
-                "Origin": "https://rangers.lerico.net" if "lerico.net" in url else "https://notice2.line.me",
+                "Origin": origin_hdr,
             },
         )
         try:
-            with opener(req, timeout=timeout) as resp:
+            with open_fn(req, timeout=timeout) as resp:
                 raw = resp.read(MAX_HTTP_BYTES + 1)
             if len(raw) > MAX_HTTP_BYTES:
                 raise ValueError(f"Response from {url} exceeded {MAX_HTTP_BYTES} bytes")
@@ -177,7 +199,7 @@ def fetch_json(url: str, *, timeout: int = 25, attempts: int = 3, sleep_fn=time.
             last_err = err
             if err.code not in (429, 500, 502, 503, 504) or attempt + 1 >= attempts:
                 raise
-        except (URLError, TimeoutError, http.client.HTTPException, ValueError) as err:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException, ValueError) as err:
             last_err = err
             if attempt + 1 >= attempts:
                 raise
@@ -513,11 +535,17 @@ def sync_community_data(
 
     # Current PvP usage lookup for adoption rate / rank ordering
     pvp_by_id: dict[str, dict[str, Any]] = {}
+    pvp_usage_complete = False
     if pvp_usage_path.exists():
-        usage = json.loads(pvp_usage_path.read_text(encoding="utf-8"))
-        for crow in usage.get("characters", []):
-            if isinstance(crow, dict) and crow.get("unit_code"):
-                pvp_by_id[crow["unit_code"]] = crow
+        try:
+            usage = json.loads(pvp_usage_path.read_text(encoding="utf-8"))
+            if isinstance(usage, dict):
+                pvp_usage_complete = usage.get("complete_target") is True
+                for crow in usage.get("characters", []):
+                    if isinstance(crow, dict) and crow.get("unit_code"):
+                        pvp_by_id[crow["unit_code"]] = crow
+        except (OSError, ValueError):
+            pass
 
     # Start from pinned historical baseline + any previously discovered entries
     existing_by_key: dict[tuple[str, str], dict[str, Any]] = {}
@@ -546,7 +574,10 @@ def sync_community_data(
         for en_name in notice["unitNamesEn"]:
             candidates = name_to_units.get(en_name.lower(), [])
             # Pick highest unit code number if same name reused historically
-            candidates.sort(key=lambda r: int(re.match(r"^u(\d+)", r["unitCode"]).group(1)), reverse=True)
+            candidates.sort(
+                key=lambda r: int(m.group(1)) if (m := re.match(r"^u(\d+)", str(r.get("unitCode") or ""), re.IGNORECASE)) else 0,
+                reverse=True,
+            )
             for base_row in candidates[:1]:
                 grade9_row = resolve_grade9_evolution(base_row["unitCode"], basics_by_id)
                 if not grade9_row:
@@ -602,6 +633,9 @@ def sync_community_data(
         if pvp:
             entry["pvpRank"] = pvp.get("rank")
             entry["adoptionRate"] = pvp.get("adoption_rate")
+        elif pvp_usage_complete:
+            entry["pvpRank"] = None
+            entry["adoptionRate"] = None
         else:
             entry.setdefault("pvpRank", None)
             entry.setdefault("adoptionRate", None)
@@ -621,16 +655,13 @@ def sync_community_data(
             details_units[uid] = build_unit_details(row, skills_by_code, translations)
         final_chars.append(entry)
 
-    def sort_key(item: dict[str, Any]) -> tuple:
-        rate = item.get("adoptionRate")
-        rate_val = float(rate) if isinstance(rate, (int, float)) else -1.0
-        m = re.match(r"^u(\d+)", str(item.get("id", "")))
-        unum = int(m.group(1)) if m else 0
-        # Newest month first, highest PvP adoption first within month, then earliest release notice / unit number
-        return (item["releaseMonth"], rate_val, -unum)
-
     # Sort descending by month then descending by PvP adoption rate (and unit code ascending for ties)
-    final_chars.sort(key=lambda x: (-int(x["releaseMonth"].replace("-", "")), -(float(x.get("adoptionRate") or -1.0)), x["id"]))
+    def _sort_key(item: dict[str, Any]) -> tuple[int, float, str]:
+        rate = item.get("adoptionRate")
+        rate_val = float(rate) if isinstance(rate, (int, float)) and not isinstance(rate, bool) else -1.0
+        return (-int(item["releaseMonth"].replace("-", "")), -rate_val, str(item["id"]))
+
+    final_chars.sort(key=_sort_key)
 
     now_jst = datetime.now(JST)
     current_month = now_jst.strftime("%Y-%m")
@@ -658,12 +689,28 @@ def sync_community_data(
 
     registry_path.parent.mkdir(parents=True, exist_ok=True)
     reg_tmp = registry_path.with_suffix(".json.tmp")
-    reg_tmp.write_text(json.dumps(registry_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(reg_tmp, registry_path)
+    try:
+        with reg_tmp.open("w", encoding="utf-8") as fh:
+            json.dump(registry_payload, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(reg_tmp, registry_path)
+    except Exception:
+        reg_tmp.unlink(missing_ok=True)
+        raise
     if old_det_units != details_units or not details_path.exists():
         det_tmp = details_path.with_suffix(".json.tmp")
-        det_tmp.write_text(json.dumps(details_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(det_tmp, details_path)
+        try:
+            with det_tmp.open("w", encoding="utf-8") as fh:
+                json.dump(details_payload, fh, ensure_ascii=False, separators=(",", ":"))
+                fh.write("\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(det_tmp, details_path)
+        except Exception:
+            det_tmp.unlink(missing_ok=True)
+            raise
     return registry_payload, details_payload
 
 

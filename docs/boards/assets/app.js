@@ -105,7 +105,9 @@ const state = {
   uploadStatus: "",
   sending: false,
   profileOpen: false,
+  profileDraft: "",
   ownerOpen: false,
+  ownerDraft: "",
   adminOpen: false,
   adminData: null,
   lightbox: null,
@@ -114,7 +116,20 @@ const state = {
   online: typeof navigator === "undefined" || navigator.onLine,
 };
 
+const SAFE_YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+function isSafeLericoUrl(raw) {
+  if (typeof raw !== "string" || !raw) return false;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && u.hostname === "rangers.lerico.net";
+  } catch {
+    return false;
+  }
+}
+
 let pollTimer = null;
+let toastTimer = null;
 let renderScheduled = false;
 
 function scheduleRender() {
@@ -126,15 +141,63 @@ function scheduleRender() {
   });
 }
 
+function renderToastBar() {
+  const host = document.getElementById("board-toast-root");
+  if (!host) return;
+  if (!state.toast) {
+    host.replaceChildren();
+    return;
+  }
+  const txt = t(state.lang);
+  host.replaceChildren(
+    el("div", { className: "toast", role: "status", "aria-live": "polite" }, [
+      el("span", { textContent: state.toast }),
+      el("button", {
+        type: "button",
+        className: "btn btn-ghost",
+        "aria-label": txt.close || "Close",
+        textContent: "×",
+        onClick: () => {
+          state.toast = "";
+          renderToastBar();
+        },
+      }),
+    ]),
+  );
+}
+
+function updateNewPostsBanner() {
+  const slot = document.getElementById("board-new-banner");
+  if (!slot) return;
+  if (state.newPostsCount <= 0) {
+    slot.replaceChildren();
+    return;
+  }
+  const txt = t(state.lang);
+  slot.replaceChildren(
+    el("button", {
+      type: "button",
+      className: "btn btn-outline",
+      textContent: txt.newComments.replace("{count}", String(state.newPostsCount)),
+      onClick: () => void loadBoard(),
+    }),
+  );
+}
+
 function showToast(msg) {
   state.toast = msg;
-  render();
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  renderToastBar();
   if (msg) {
-    setTimeout(() => {
+    toastTimer = setTimeout(() => {
       if (state.toast === msg) {
         state.toast = "";
-        render();
+        renderToastBar();
       }
+      toastTimer = null;
     }, 5000);
   }
 }
@@ -293,7 +356,7 @@ async function loadBoard({ switchView = false } = {}) {
     state.data = payload;
     state.month = payload.month;
     state.board = payload.board;
-    if (base !== null) {
+    if (base !== null && state.sort === "newest" && !state.cursor && state.offset === 0) {
       writeCachedBoardSnapshot(state.month, state.board, payload);
     }
     updateUrl();
@@ -312,7 +375,7 @@ async function loadBoard({ switchView = false } = {}) {
       }).catch(() => {});
     }
 
-    // Bootstrap stored display name once if user is still anonymous guest
+    // Bootstrap stored display name asynchronously without blocking first paint
     if (base !== null && payload.anonymous && !payload.me?.display_name_set) {
       let savedName = "";
       try {
@@ -321,18 +384,23 @@ async function loadBoard({ switchView = false } = {}) {
         savedName = "";
       }
       if (savedName) {
-        const pRes = await apiFetch("/api/board", {
+        void apiFetch("/api/board", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "profile", name: savedName }),
-        });
-        if (pRes.ok) {
-          const pj = await pRes.json();
-          if (pj.me) payload.me = pj.me;
-        }
+        })
+          .then((pRes) => (pRes.ok ? pRes.json() : null))
+          .then((pj) => {
+            if (pj?.me && state.data === payload) {
+              payload.me = pj.me;
+              scheduleRender();
+            }
+          })
+          .catch(() => {});
       }
     }
   } catch (err) {
+    if (reqSeq !== activeLoadSeq) return;
     // Fallback cleanly to static GitHub Pages bundle on backend outage
     try {
       const staticPayload = await buildStaticBoardState({
@@ -340,17 +408,21 @@ async function loadBoard({ switchView = false } = {}) {
         board: state.board,
         sort: state.sort,
       });
+      if (reqSeq !== activeLoadSeq) return;
       state.data = staticPayload;
       state.month = staticPayload.month;
       state.board = staticPayload.board;
       const activeMeta = staticPayload.boards.find((b) => b.id === staticPayload.board);
       if (activeMeta) void fetchRangerSkills(activeMeta.character);
     } catch {
+      if (reqSeq !== activeLoadSeq) return;
       state.error = err?.message || "unavailable";
     }
   } finally {
-    state.loading = false;
-    render();
+    if (reqSeq === activeLoadSeq) {
+      state.loading = false;
+      render();
+    }
   }
 }
 
@@ -477,7 +549,7 @@ async function handleSubmitPost() {
     state.sending = true;
     render();
     try {
-      const files = state.selectedFiles;
+      const files = [...state.selectedFiles];
       const groupId = files.length > 1 ? crypto.randomUUID() : null;
       for (const file of files) {
         const reqId = crypto.randomUUID();
@@ -486,6 +558,7 @@ async function handleSubmitPost() {
         } else {
           await uploadSingleImage(file, body, groupId, reqId);
         }
+        state.selectedFiles = state.selectedFiles.filter((f) => f !== file);
       }
       state.selectedFiles = [];
       state.postType = "text";
@@ -551,17 +624,18 @@ async function fetchReplies(postId, force = false) {
     render();
     return;
   }
+  const reqBoard = state.board;
   state.repliesLoading.add(postId);
   render();
   try {
     const res = await apiFetch(`/api/board?replies=${encodeURIComponent(postId)}`);
-    if (res.ok) {
+    if (res.ok && state.board === reqBoard) {
       const json = await res.json();
       state.repliesMap.set(postId, json.posts || []);
     }
   } finally {
     state.repliesLoading.delete(postId);
-    render();
+    if (state.board === reqBoard) render();
   }
 }
 
@@ -679,13 +753,15 @@ function renderSkillsSection(activeMeta, txt) {
           el("dd", { textContent: `${info.stats.attackRange ?? "-"}${txt.bytesPt}` }),
         ]),
       ]),
-      el("a", {
-        className: "char-source-link",
-        href: info.sourceUrl,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        textContent: `${txt.source} ↗`,
-      }),
+      isSafeLericoUrl(info.sourceUrl)
+        ? el("a", {
+            className: "char-source-link",
+            href: info.sourceUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            textContent: `${txt.source} ↗`,
+          })
+        : null,
     ]);
     section.appendChild(statsStrip);
   }
@@ -697,7 +773,7 @@ function renderSkillsSection(activeMeta, txt) {
   const scroller = el("div", { className: "skill-scroller" });
   for (const sk of info.skills || []) {
     const headChildren = [];
-    if (sk.iconUrl) {
+    if (sk.iconUrl && isSafeLericoUrl(sk.iconUrl)) {
       headChildren.push(
         el("img", {
           src: sk.iconUrl,
@@ -750,7 +826,7 @@ function renderMediaBlock(post, txt) {
   if (!post.video && !post.mediaType) return null;
   const wrap = el("div", { className: "post-media" });
 
-  if (post.video) {
+  if (post.video && SAFE_YT_ID_RE.test(String(post.video))) {
     const player = el("div", { className: "player" }, [
       el("iframe", {
         src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(post.video)}`,
@@ -770,14 +846,23 @@ function renderMediaBlock(post, txt) {
       alt: post.mediaName || txt.mediaAltFallback,
       loading: "lazy",
     });
+    const imgBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "media-image-btn",
+        "aria-label": txt.openImage || post.mediaName || txt.mediaAltFallback,
+      },
+      [img],
+    );
     void mediaUrlForPost(post).then((src) => {
       img.src = src;
-      img.addEventListener("click", () => {
+      imgBtn.addEventListener("click", () => {
         state.lightbox = { src, alt: img.alt };
         render();
       });
     });
-    wrap.appendChild(img);
+    wrap.appendChild(imgBtn);
     return wrap;
   }
 
@@ -806,12 +891,14 @@ function renderPostCard(post, txt, data, isReply = false) {
   const flags = data.flags || {};
   const canInteract = writable && !flags.readOnly && flags.commentsEnabled;
 
-  const badgeNodes = (post.badges || []).map((b) =>
-    el("span", {
-      className: "badge-chip",
-      textContent: b === "video_contributor" ? txt.videoContributor : txt.helpfulContributor,
-    }),
-  );
+  const badgeNodes = (post.badges || [])
+    .filter((b) => b === "video_contributor" || b === "helpful_contributor")
+    .map((b) =>
+      el("span", {
+        className: "badge-chip",
+        textContent: b === "video_contributor" ? txt.videoContributor : txt.helpfulContributor,
+      }),
+    );
 
   const timeStr = new Date(post.created).toLocaleString(state.lang, {
     timeZone: "Asia/Tokyo",
@@ -874,7 +961,7 @@ function renderPostCard(post, txt, data, isReply = false) {
             onClick: () => void fetchReplies(post.id),
           })
         : null,
-      !post.mine && !data.staticReadOnly
+      !post.mine && !data.staticReadOnly && data.writable
         ? el("button", {
             type: "button",
             className: "btn btn-ghost",
@@ -1020,14 +1107,24 @@ function renderComposer(data, txt) {
   }
 
   if (!isReply && state.postType === "media") {
+    const allowVideo = data.flags?.videoUploadEnabled !== false;
     const fileInput = el("input", {
       type: "file",
       multiple: true,
-      accept: "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime",
+      accept: allowVideo
+        ? "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+        : "image/jpeg,image/png,image/webp,image/gif",
       onChange: (e) => {
         const files = Array.from(e.target.files || []);
         const videos = files.filter((f) => f.type.startsWith("video/"));
         const imgs = files.filter((f) => f.type.startsWith("image/"));
+        if (!allowVideo && videos.length > 0) {
+          showToast(txt.videoPausedNotice || txt.mediaLimitError);
+          state.selectedFiles = [];
+          e.target.value = "";
+          render();
+          return;
+        }
         if (videos.length > 5 || imgs.length > 10 || videos.length + imgs.length !== files.length) {
           showToast(txt.mediaLimitError);
           state.selectedFiles = [];
@@ -1051,7 +1148,7 @@ function renderComposer(data, txt) {
     });
     const picker = el("label", { className: "media-picker" }, [
       el("span", { className: "media-picker-title", textContent: txt.mediaPicker }),
-      el("span", { className: "media-picker-hint", textContent: txt.mediaLimitHint }),
+      el("span", { className: "media-picker-hint", textContent: allowVideo ? txt.mediaLimitHint : txt.videoPausedNotice || txt.mediaLimitHint }),
       fileInput,
       el("span", {
         className: "media-selected",
@@ -1217,7 +1314,7 @@ function renderAdminSection(data, txt) {
       );
     }
     for (const b of ["video_contributor", "helpful_contributor"]) {
-      const has = u.badges.includes(b);
+      const has = Array.isArray(u.badges) && u.badges.includes(b);
       actions.push(
         el("button", {
           type: "button",
@@ -1240,21 +1337,27 @@ function renderAdminSection(data, txt) {
 function renderModals(data, txt) {
   const nodes = [];
   if (state.profileOpen) {
+    const initialVal = state.profileDraft || (data?.me?.display_name_set ? data.me.name : "");
     const inp = el("input", {
       type: "text",
       maxlength: 30,
-      value: data?.me?.display_name_set ? data.me.name : "",
+      value: initialVal,
       disabled: data?.me?.role === "owner",
+      onInput: (e) => {
+        state.profileDraft = e.target.value;
+      },
     });
+    inp.value = initialVal;
     nodes.push(
       el("div", { className: "modal-backdrop", onClick: (e) => e.target === e.currentTarget && ((state.profileOpen = false), render()) }, [
-        el("div", { className: "modal" }, [
-          el("button", { type: "button", className: "modal-close", textContent: "×", onClick: () => ((state.profileOpen = false), render()) }),
-          el("h2", { textContent: txt.register }),
+        el("div", { className: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-profile-title" }, [
+          el("button", { type: "button", className: "modal-close", "aria-label": txt.close || "Close", textContent: "×", onClick: () => ((state.profileOpen = false), render()) }),
+          el("h2", { id: "modal-profile-title", textContent: txt.register }),
           el("p", { className: "rules", textContent: txt.readFirst }),
           el("form", {
             onSubmit: (e) => {
               e.preventDefault();
+              state.profileDraft = "";
               void handleSaveProfile(inp.value);
             },
           }, [
@@ -1270,17 +1373,27 @@ function renderModals(data, txt) {
   }
 
   if (state.ownerOpen) {
-    const inp = el("input", { type: "password", maxlength: 256, autocomplete: "current-password" });
+    const inp = el("input", {
+      type: "password",
+      maxlength: 256,
+      autocomplete: "current-password",
+      onInput: (e) => {
+        state.ownerDraft = e.target.value;
+      },
+    });
+    inp.value = state.ownerDraft;
     nodes.push(
       el("div", { className: "modal-backdrop", onClick: (e) => e.target === e.currentTarget && ((state.ownerOpen = false), render()) }, [
-        el("div", { className: "modal" }, [
-          el("button", { type: "button", className: "modal-close", textContent: "×", onClick: () => ((state.ownerOpen = false), render()) }),
-          el("h2", { textContent: txt.ownerAccess }),
+        el("div", { className: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-owner-title" }, [
+          el("button", { type: "button", className: "modal-close", "aria-label": txt.close || "Close", textContent: "×", onClick: () => ((state.ownerOpen = false), render()) }),
+          el("h2", { id: "modal-owner-title", textContent: txt.ownerAccess }),
           el("p", { className: "rules", textContent: txt.ownerAccessDescription }),
           el("form", {
             onSubmit: (e) => {
               e.preventDefault();
-              void handleOwnerLogin(inp.value);
+              const val = inp.value;
+              state.ownerDraft = "";
+              void handleOwnerLogin(val);
             },
           }, [
             el("label", { textContent: txt.ownerAccessCode }, [inp]),
@@ -1298,8 +1411,8 @@ function renderModals(data, txt) {
     const pc = state.pendingConfirm;
     nodes.push(
       el("div", { className: "modal-backdrop", onClick: () => ((state.pendingConfirm = null), render()) }, [
-        el("div", { className: "modal", onClick: (e) => e.stopPropagation() }, [
-          el("h2", { textContent: txt.confirmAction }),
+        el("div", { className: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-confirm-title", onClick: (e) => e.stopPropagation() }, [
+          el("h2", { id: "modal-confirm-title", textContent: txt.confirmAction }),
           el("div", { className: "modal-actions" }, [
             el("button", { type: "button", className: "btn btn-outline", textContent: txt.cancel, onClick: () => ((state.pendingConfirm = null), render()) }),
             el("button", { type: "button", className: "btn btn-primary", textContent: txt.confirm, onClick: () => void runModeration(pc.operation, pc.target) }),
@@ -1311,7 +1424,18 @@ function renderModals(data, txt) {
 
   if (state.lightbox) {
     nodes.push(
-      el("div", { className: "modal-backdrop", onClick: () => ((state.lightbox = null), render()) }, [
+      el("div", { className: "modal-backdrop", role: "dialog", "aria-modal": "true", "aria-label": state.lightbox.alt || txt.openImage || "Image", onClick: () => ((state.lightbox = null), render()) }, [
+        el("button", {
+          type: "button",
+          className: "modal-close lightbox-close",
+          "aria-label": txt.close || "Close",
+          textContent: "×",
+          onClick: (e) => {
+            e.stopPropagation();
+            state.lightbox = null;
+            render();
+          },
+        }),
         el("img", { className: "lightbox-img", src: state.lightbox.src, alt: state.lightbox.alt }),
       ]),
     );
@@ -1348,12 +1472,6 @@ function render() {
   );
 
   const shell = el("main", { className: "shell" }, [
-    state.toast
-      ? el("div", { className: "toast", role: "status" }, [
-          el("span", { textContent: state.toast }),
-          el("button", { type: "button", className: "btn btn-ghost", textContent: "×", onClick: () => ((state.toast = ""), render()) }),
-        ])
-      : null,
     el("nav", { className: "topbar" }, [
       el("a", { className: "wordmark", href: "../" }, ["LR ", el("span", { textContent: "COMMUNITY" })]),
       langSelect,
@@ -1612,8 +1730,9 @@ function render() {
 
   shell.appendChild(renderComposer(data, txt));
 
+  const newBannerSlot = el("div", { id: "board-new-banner" });
   if (state.newPostsCount > 0) {
-    shell.appendChild(
+    newBannerSlot.appendChild(
       el("button", {
         type: "button",
         className: "btn btn-outline",
@@ -1622,6 +1741,7 @@ function render() {
       }),
     );
   }
+  shell.appendChild(newBannerSlot);
 
   if (!data.posts?.length) {
     shell.appendChild(
@@ -1691,7 +1811,25 @@ function render() {
 
   shell.appendChild(el("footer", { textContent: txt.footer }));
   root.replaceChildren(shell, ...renderModals(data, txt));
+  renderToastBar();
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (state.lightbox) {
+    state.lightbox = null;
+    render();
+  } else if (state.pendingConfirm) {
+    state.pendingConfirm = null;
+    render();
+  } else if (state.ownerOpen) {
+    state.ownerOpen = false;
+    render();
+  } else if (state.profileOpen) {
+    state.profileOpen = false;
+    render();
+  }
+});
 
 window.addEventListener("online", () => {
   state.online = true;
@@ -1716,7 +1854,7 @@ pollTimer = window.setInterval(async () => {
       const json = await res.json();
       if (json.count > 0 && json.count !== state.newPostsCount) {
         state.newPostsCount = json.count;
-        render();
+        updateNewPostsBanner();
       }
     }
   } catch {

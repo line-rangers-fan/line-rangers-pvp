@@ -43,7 +43,7 @@ jobs:
         shell: bash
         env:
           PVP_URL: https://line-rangers-fan.github.io/line-rangers-pvp/
-          BOARD_URL: https://line-rangers-pvp-community-production.n-yu1791.workers.dev/boards
+          BOARD_URL: https://line-rangers-fan.github.io/line-rangers-pvp/boards/
         run: |
           set -euo pipefail
           mkdir -p browser-artifacts

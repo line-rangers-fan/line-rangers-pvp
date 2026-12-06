@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://rangers.lerico.net https://i.ytimg.com https://*.workers.dev blob: data:; media-src 'self' https://*.workers.dev https://line-rangers-pvp-community-production.n-yu1791.workers.dev blob:; connect-src 'self' https://*.workers.dev https://rangers.lerico.net; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://rangers.lerico.net https://i.ytimg.com https://line-rangers-pvp-community-v2.n-yu1791.workers.dev https://line-rangers-pvp-community-production.n-yu1791.workers.dev blob: data:; media-src 'self' https://line-rangers-pvp-community-v2.n-yu1791.workers.dev https://line-rangers-pvp-community-production.n-yu1791.workers.dev blob:; connect-src 'self' https://line-rangers-pvp-community-v2.n-yu1791.workers.dev https://line-rangers-pvp-community-production.n-yu1791.workers.dev https://rangers.lerico.net; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>新キャラ情報掲示板 · LINEレンジャー</title>
   <link rel="preconnect" href="https://line-rangers-pvp-community-v2.n-yu1791.workers.dev" crossorigin>
   <link rel="preconnect" href="https://rangers.lerico.net" crossorigin>
-  <link rel="preload" as="fetch" crossorigin href="../data/community_characters.json">
-  <link rel="preload" as="fetch" crossorigin href="../data/community_ranger_details.json">
+  <link rel="preload" as="fetch" href="../data/community_characters.json">
+  <link rel="preload" as="fetch" href="../data/community_ranger_details.json">
   <link rel="stylesheet" href="./assets/board.css">
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
+  <div id="board-toast-root"></div>
   <div id="board-root"></div>
 </body>
 </html>

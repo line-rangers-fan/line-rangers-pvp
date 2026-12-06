@@ -30,6 +30,24 @@ function scheduleBackgroundSync(store, env, ctx, minIntervalMs = SYNC_INTERVAL_M
   }
 }
 
+function allowedPublicOrigin(origin, reqOrigin, env) {
+  if (!origin) return null;
+  if (origin === reqOrigin || origin === "https://line-rangers-fan.github.io") return origin;
+  try {
+    const u = new URL(origin);
+    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+      return origin;
+    }
+  } catch {
+    return null;
+  }
+  const extra = String(env?.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin) ? origin : null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -52,13 +70,16 @@ export default {
       url.pathname === "/api/activity" &&
       url.searchParams.get("public") === "1" &&
       !request.headers.get("x-lr-viewer") &&
-      !request.headers.get("x-lr-owner");
+      !request.headers.get("x-lr-owner") &&
+      !request.headers.get("cookie");
 
     if (isPublicActivity && publicActivityCache && Date.now() - publicActivityCache.ts < PUBLIC_CACHE_TTL_MS) {
       const headers = new Headers(publicActivityCache.headers);
-      const origin = request.headers.get("origin");
-      if (origin === "https://line-rangers-fan.github.io" || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin || "")) {
-        headers.set("Access-Control-Allow-Origin", origin);
+      headers.delete("Access-Control-Allow-Origin");
+      const allowed = allowedPublicOrigin(request.headers.get("origin"), url.origin, env);
+      if (allowed) {
+        headers.set("Access-Control-Allow-Origin", allowed);
+        headers.set("Vary", "Origin");
       }
       return new Response(publicActivityCache.body, { status: 200, headers });
     }
@@ -77,9 +98,11 @@ export default {
 
     if (isPublicActivity && res.status === 200) {
       const bodyText = await res.clone().text();
-      const headers = new Headers(res.headers);
-      headers.set("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
-      publicActivityCache = { ts: Date.now(), body: bodyText, headers };
+      const cacheHeaders = new Headers(res.headers);
+      cacheHeaders.delete("Access-Control-Allow-Origin");
+      cacheHeaders.delete("Set-Cookie");
+      cacheHeaders.set("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
+      publicActivityCache = { ts: Date.now(), body: bodyText, headers: cacheHeaders };
     }
     return res;
   },

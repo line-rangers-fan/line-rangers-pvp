@@ -1,0 +1,9 @@
+target-version = "py311"
+
+[lint]
+# Preserve explicit ValueError contracts asserted by tests and timezone.utc
+# compatibility with prepare_partial_collection_runtime.py.
+ignore = [
+  "TRY004",
+  "UP017",
+]

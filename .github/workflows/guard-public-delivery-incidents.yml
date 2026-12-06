@@ -5,6 +5,7 @@ on:
     workflows:
       - deploy-github-pages
       - sync-production-pvp
+      - sync-community-board-characters
       - production-visual-audit
     types: [completed]
 
@@ -36,6 +37,7 @@ jobs:
             const workflowNames = {
               "deploy-github-pages": "GitHub Pages公開",
               "sync-production-pvp": "Production Worker同期",
+              "sync-community-board-characters": "月次新キャラ同期",
               "production-visual-audit": "本番Visual Audit",
             };
             const label = workflowNames[current.name] || current.name;
@@ -102,7 +104,9 @@ jobs:
               "Check out current site source",
               "Check out current PvP source",
               "Check out verification script",
+              "Inspect configured Pages publication mode",
               "Fetch exact promoted community source",
+              "Refresh monthly character registry and details",
               "Set up Node",
               "Install dependencies",
               "Resolve existing Cloudflare bindings only",

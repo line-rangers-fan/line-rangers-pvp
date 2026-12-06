@@ -256,4 +256,65 @@ test("full community backend CRUD, archive preservation, media upload, and owner
   });
   const defaultPayload = await defaultRes.json();
   assert.ok(defaultPayload.boards.length >= 1);
+
+  // 10. Security & edge-case guards
+  // Anonymous public activity must never mint/leak a cacheable viewerToken
+  const anonActRes = await fetch(`${baseUrl}/api/activity?public=1`);
+  assert.equal(anonActRes.status, 200);
+  const anonAct = await anonActRes.json();
+  assert.equal(anonAct.viewerToken, null);
+  assert.equal(anonAct.unread, 0);
+  assert.match(anonActRes.headers.get("cache-control") || "", /public/);
+
+  // Without X-LR-Owner token, DB role='owner' alone must not grant owner moderation rights
+  const noOwnerPin = await fetch(`${baseUrl}/api/board`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-LR-Viewer": viewerToken },
+    body: JSON.stringify({ action: "moderate", operation: "unpin", target: postId }),
+  });
+  assert.equal(noOwnerPin.status, 403);
+
+  // Invalid Range requests must return 416 instead of 500
+  const badRange = await fetch(`${baseUrl}/api/media?id=${encodeURIComponent(vidPostId)}`, {
+    headers: { Range: "bytes=99999-100000" },
+  });
+  assert.equal(badRange.status, 416);
+
+  // Re-completing an already completed upload session is idempotent (no 500)
+  const vcDup = await fetch(`${baseUrl}/api/upload/complete`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ id: vs.id }),
+  });
+  assert.equal(vcDup.status, 200);
+
+  // Hidden media cannot be fetched by regular viewers (404), but owner can still fetch it
+  const hideImg = await fetch(`${baseUrl}/api/board`, {
+    method: "POST",
+    headers: { ...headers, "X-LR-Owner": ownerToken },
+    body: JSON.stringify({ action: "moderate", operation: "hide", target: imgPostId }),
+  });
+  assert.equal(hideImg.status, 200);
+  const hiddenPublicGet = await fetch(`${baseUrl}/api/media?id=${encodeURIComponent(imgPostId)}`);
+  assert.equal(hiddenPublicGet.status, 404);
+  const hiddenOwnerGet = await fetch(`${baseUrl}/api/media?id=${encodeURIComponent(imgPostId)}`, {
+    headers: { "X-LR-Owner": ownerToken },
+  });
+  assert.equal(hiddenOwnerGet.status, 200);
+
+  // Repeated wrong owner passcode triggers 429 rate limit
+  for (let i = 0; i < 5; i += 1) {
+    const r = await fetch(`${baseUrl}/api/owner`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ key: `wrong-${i}` }),
+    });
+    assert.equal(r.status, 403);
+  }
+  const lockedOwner = await fetch(`${baseUrl}/api/owner`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ key: "test-owner-pass-2026" }),
+  });
+  assert.equal(lockedOwner.status, 429);
 });

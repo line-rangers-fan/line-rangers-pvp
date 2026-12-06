@@ -3,33 +3,55 @@ const OWNER_KEY = "line-rangers-community-owner-v1";
 const CONFIG_CACHE_KEY = "lr-board-config-v2";
 const BOARD_CACHE_PREFIX = "lr-board-snapshot-v1:";
 const DEFAULT_API_BASE = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev";
+const ALLOWED_API_HOSTS = new Set([
+  "line-rangers-pvp-community-v2.n-yu1791.workers.dev",
+  "line-rangers-pvp-community-production.n-yu1791.workers.dev",
+  "line-rangers-fan.github.io",
+]);
 const SAFE_VIEWER_RE = /^v1\.[a-f0-9-]{36}\.[0-9]{10,}\.[A-Za-z0-9_-]{43}$/;
 const SAFE_OWNER_RE = /^o1\.[0-9]{10,}\.[A-Za-z0-9_-]{43}$/;
 
 let cachedConfig = null;
 let configRefreshStarted = false;
 let resolvedApiBase;
+let explicitQueryApiBase = null;
 let viewerToken = "";
 let ownerToken = "";
+let sessionTokenPromise = null;
 
 function isLocalHost() {
   return typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost");
 }
 
-function isAllowedApiUrl(raw) {
+function isAllowedApiUrl(raw, { allowLocalOnly = false } = {}) {
   if (!raw || typeof raw !== "string") return null;
   try {
     const u = new URL(raw.trim());
-    if (u.protocol === "https:" && (u.hostname.endsWith(".workers.dev") || u.hostname === "line-rangers-fan.github.io")) {
+    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
       return u.origin;
     }
-    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+    if (!allowLocalOnly && u.protocol === "https:" && ALLOWED_API_HOSTS.has(u.hostname.toLowerCase())) {
       return u.origin;
     }
   } catch {
     return null;
   }
   return null;
+}
+
+export function isTrustedMediaUrl(raw) {
+  if (!raw || typeof raw !== "string") return false;
+  if (/^\.\/seed-media\/[A-Za-z0-9._-]+$/.test(raw)) return true;
+  try {
+    const u = new URL(raw, typeof location !== "undefined" ? location.href : "https://line-rangers-fan.github.io");
+    if (u.protocol === "https:" && ALLOWED_API_HOSTS.has(u.hostname.toLowerCase())) return true;
+    if ((u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 export async function loadConfig() {
@@ -50,7 +72,7 @@ export async function loadConfig() {
         if (!fresh || typeof fresh !== "object") return;
         cachedConfig = fresh;
         const freshBase = isAllowedApiUrl(fresh.apiBaseUrl);
-        if (freshBase && !new URLSearchParams(location.search).get("api")) {
+        if (freshBase && !explicitQueryApiBase && !isLocalHost()) {
           resolvedApiBase = freshBase;
         }
         try {
@@ -73,8 +95,9 @@ export async function loadConfig() {
 export async function getApiBase() {
   if (resolvedApiBase !== undefined) return resolvedApiBase;
   const qpApi = new URLSearchParams(location.search).get("api");
-  const fromQuery = isAllowedApiUrl(qpApi);
+  const fromQuery = isAllowedApiUrl(qpApi, { allowLocalOnly: true });
   if (fromQuery) {
+    explicitQueryApiBase = fromQuery;
     resolvedApiBase = fromQuery;
     return resolvedApiBase;
   }
@@ -166,11 +189,17 @@ export async function apiFetch(path, options = {}) {
 
   async function ensureToken() {
     if (getSavedViewerToken()) return viewerToken;
-    const res = await fetch(`${base}/api/session`, { cache: "no-store" });
-    if (!res.ok) throw new Error("unavailable");
-    const json = await res.json();
-    saveViewerToken(json.viewerToken || "");
-    return viewerToken;
+    if (sessionTokenPromise) return sessionTokenPromise;
+    sessionTokenPromise = (async () => {
+      const res = await fetch(`${base}/api/session`, { cache: "no-store" });
+      if (!res.ok) throw new Error("unavailable");
+      const json = await res.json();
+      saveViewerToken(json.viewerToken || "");
+      return viewerToken;
+    })().finally(() => {
+      sessionTokenPromise = null;
+    });
+    return sessionTokenPromise;
   }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -187,8 +216,10 @@ export async function apiFetch(path, options = {}) {
     });
     if (res.status === 401 && attempt === 0) {
       viewerToken = "";
+      ownerToken = "";
       try {
         localStorage.removeItem(VIEWER_KEY);
+        sessionStorage.removeItem(OWNER_KEY);
       } catch {
         // ignore
       }
@@ -200,14 +231,15 @@ export async function apiFetch(path, options = {}) {
 }
 
 export async function mediaUrlForPost(post) {
-  if (post.mediaLocalUrl) return post.mediaLocalUrl;
+  if (post.mediaLocalUrl && isTrustedMediaUrl(post.mediaLocalUrl)) return post.mediaLocalUrl;
   const base = await getApiBase();
   if (base !== null) {
     return `${base}/api/media?id=${encodeURIComponent(post.id)}`;
   }
-  if (post.mediaRemoteUrl) return post.mediaRemoteUrl;
+  if (post.mediaRemoteUrl && isTrustedMediaUrl(post.mediaRemoteUrl)) return post.mediaRemoteUrl;
   const cfg = await loadConfig();
-  return `${cfg.legacyMediaFallbackBase}/api/media?id=${encodeURIComponent(post.id)}`;
+  const fallbackBase = isAllowedApiUrl(cfg?.legacyMediaFallbackBase) || DEFAULT_API_BASE;
+  return `${fallbackBase}/api/media?id=${encodeURIComponent(post.id)}`;
 }
 
 let staticBundlePromise = null;
@@ -220,10 +252,16 @@ export async function loadStaticBundle() {
       fetch("../data/community_characters.json", { cache: "no-cache" }),
       fetch("../data/community_ranger_details.json", { cache: "no-cache" }),
     ]);
+    if (!charsRes.ok && !detailsRes.ok) {
+      throw new Error("unavailable");
+    }
     const chars = charsRes.ok ? await charsRes.json() : { characters: [] };
     const details = detailsRes.ok ? await detailsRes.json() : { units: {} };
     return { chars, details };
-  })();
+  })().catch((err) => {
+    staticBundlePromise = null;
+    throw err;
+  });
   return staticBundlePromise;
 }
 

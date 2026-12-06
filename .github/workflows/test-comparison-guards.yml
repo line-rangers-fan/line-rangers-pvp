@@ -18,6 +18,8 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
       - name: Run all quality and regression tests
         run: |
           set -euo pipefail
@@ -29,4 +31,7 @@ jobs:
           python scripts/prepare_partial_collection_runtime.py
           python scripts/validate_public_bundle.py
           node --check docs/assets/app.js
-          node --test tests/*.mjs
+          node --check docs/assets/community-entry.js
+          node --check docs/boards/assets/app.js
+          node --check docs/boards/assets/api.js
+          node --test tests/*.mjs community/tests/*.test.mjs
