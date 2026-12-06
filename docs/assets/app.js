@@ -928,6 +928,7 @@ const state = {
   rangerInfoFailed: new Map(),
   selectedEquipmentType: "WEAPON",
   selectedEquipmentCode: null,
+  selectedEquipmentImage: "",
   equipmentCatalog: null,
   equipmentCatalogPromise: null,
   equipmentCatalogFailed: false,
@@ -1152,6 +1153,9 @@ function applyTranslations() {
   const dialog = document.querySelector("#equipment-dialog");
   if (dialog?.open && state.selectedCharacter) {
     renderEquipment(state.selectedCharacter);
+    if (document.querySelector("#equipment-detail-dialog")?.open && state.selectedEquipmentCode) {
+      renderEquipmentDetailModal();
+    }
   }
 }
 
@@ -2601,11 +2605,10 @@ function equipInfoEndpoint(itemCode, language = rangerInfoLanguage()) {
 function refreshOpenEquipmentDialog() {
   if (
     typeof document !== "undefined" &&
-    state.selectedCharacter &&
     state.selectedEquipmentCode &&
-    document.querySelector("#equipment-dialog")?.open
+    document.querySelector("#equipment-detail-dialog")?.open
   ) {
-    renderEquipment(state.selectedCharacter);
+    renderEquipmentDetailModal();
   }
 }
 
@@ -2724,14 +2727,76 @@ function createEquipmentEffectSection(headingText, rows, { isSkillPlus = false }
   return section;
 }
 
-function renderEquipmentEffectsRow(equipCode, character) {
-  const detailRow = document.createElement("tr");
-  detailRow.className = "equipment-effect-row";
-  const cell = document.createElement("td");
-  cell.colSpan = 5;
+function ensureEquipmentDetailDialog() {
+  if (typeof document === "undefined") return null;
+  let detailDialog = document.querySelector("#equipment-detail-dialog");
+  if (!detailDialog) {
+    detailDialog = document.createElement("dialog");
+    detailDialog.id = "equipment-detail-dialog";
+    detailDialog.className = "equipment-detail-dialog";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.id = "equipment-detail-close";
+    closeBtn.className = "equipment-close";
+    closeBtn.setAttribute("aria-label", et("close"));
+    closeBtn.textContent = "×";
+    const content = document.createElement("div");
+    content.id = "equipment-detail-content";
+    detailDialog.append(closeBtn, content);
+    detailDialog.addEventListener("close", clearEquipmentDetailState);
+    document.body?.appendChild(detailDialog);
+  }
+  return detailDialog;
+}
 
-  const card = document.createElement("div");
-  card.className = "equipment-effect-card";
+function updateSelectedEquipmentHighlight() {
+  if (typeof document === "undefined") return;
+  const dialog = document.querySelector("#equipment-dialog");
+  if (!dialog || typeof dialog.querySelectorAll !== "function") return;
+  dialog.querySelectorAll("tr.equipment-row[data-equip-code]").forEach((row) => {
+    const selected = Boolean(state.selectedEquipmentCode) && row.dataset.equipCode === state.selectedEquipmentCode;
+    row.classList.toggle("is-selected", selected);
+  });
+  dialog.querySelectorAll(".equipment-item-button[data-equip-code]").forEach((btn) => {
+    const selected = Boolean(state.selectedEquipmentCode) && btn.dataset.equipCode === state.selectedEquipmentCode;
+    btn.setAttribute("aria-expanded", String(selected));
+  });
+}
+
+function clearEquipmentDetailState() {
+  state.selectedEquipmentCode = null;
+  state.selectedEquipmentImage = "";
+  updateSelectedEquipmentHighlight();
+}
+
+function closeEquipmentDetailModal() {
+  if (typeof document !== "undefined") {
+    const detailDialog = document.querySelector("#equipment-detail-dialog");
+    if (detailDialog?.open) {
+      detailDialog.close();
+      return;
+    }
+  }
+  clearEquipmentDetailState();
+}
+
+function renderEquipmentDetailModal() {
+  if (typeof document === "undefined") return;
+  const detailDialog = ensureEquipmentDetailDialog();
+  if (!detailDialog) return;
+  const equipCode = state.selectedEquipmentCode;
+  if (!equipCode) {
+    if (detailDialog.open) detailDialog.close();
+    return;
+  }
+
+  const closeBtn = document.querySelector("#equipment-detail-close");
+  if (closeBtn) {
+    closeBtn.setAttribute("aria-label", et("close"));
+  }
+  const detailContent = document.querySelector("#equipment-detail-content");
+  if (!detailContent) return;
+  detailContent.textContent = "";
 
   const language = rangerInfoLanguage();
   const { status, data } = resolveEquipmentEffects(equipCode, language);
@@ -2739,6 +2804,16 @@ function renderEquipmentEffectsRow(equipCode, character) {
 
   const header = document.createElement("div");
   header.className = "equipment-effect-header";
+  if (state.selectedEquipmentImage) {
+    const thumb = document.createElement("img");
+    thumb.className = "equipment-image equipment-detail-thumb";
+    thumb.src = state.selectedEquipmentImage;
+    thumb.alt = data?.name || et("equipment");
+    thumb.width = 40;
+    thumb.height = 40;
+    header.appendChild(thumb);
+  }
+
   const titleWrap = document.createElement("div");
   titleWrap.className = "equipment-effect-title-wrap";
   if (data?.grade) {
@@ -2754,30 +2829,19 @@ function renderEquipmentEffectsRow(equipCode, character) {
   link.rel = "noopener noreferrer";
   link.textContent = `${data?.name || equipCode} ↗`;
   titleWrap.appendChild(link);
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.className = "equipment-effect-close";
-  closeBtn.setAttribute("aria-label", et("close"));
-  closeBtn.textContent = "×";
-  closeBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    state.selectedEquipmentCode = null;
-    renderEquipment(character);
-  });
-  header.append(titleWrap, closeBtn);
-  card.appendChild(header);
+  header.appendChild(titleWrap);
+  detailContent.appendChild(header);
 
   if (status === "loading") {
     const loading = document.createElement("p");
     loading.className = "equipment-effect-status";
     loading.textContent = et("equipLoading");
-    card.appendChild(loading);
+    detailContent.appendChild(loading);
   } else if (status === "unavailable" || !data) {
     const unavailable = document.createElement("p");
     unavailable.className = "equipment-effect-status";
     unavailable.textContent = et("equipUnavailable");
-    card.appendChild(unavailable);
+    detailContent.appendChild(unavailable);
   } else {
     const sections = document.createElement("div");
     sections.className = "equipment-effect-sections";
@@ -2785,12 +2849,12 @@ function renderEquipmentEffectsRow(equipCode, character) {
       createEquipmentEffectSection(et("basicEffect"), data.basic),
       createEquipmentEffectSection(et("skillPlus"), data.skillPlus, { isSkillPlus: true })
     );
-    card.appendChild(sections);
+    detailContent.appendChild(sections);
   }
 
-  cell.appendChild(card);
-  detailRow.appendChild(cell);
-  return detailRow;
+  if (!detailDialog.open && typeof detailDialog.showModal === "function") {
+    detailDialog.showModal();
+  }
 }
 
 function rangerInfoLanguage() {
@@ -3019,10 +3083,20 @@ function refreshCharacterSkillSummary() {
   renderEquipment(state.selectedCharacter);
 }
 
-function toggleEquipmentSelection(equipCode) {
+function toggleEquipmentSelection(equipCode, imageSrc = "") {
   if (!SAFE_EQUIP_CODE.test(String(equipCode || "")) || !state.selectedCharacter) return;
-  state.selectedEquipmentCode = state.selectedEquipmentCode === equipCode ? null : equipCode;
-  renderEquipment(state.selectedCharacter);
+  if (
+    state.selectedEquipmentCode === equipCode &&
+    typeof document !== "undefined" &&
+    document.querySelector("#equipment-detail-dialog")?.open
+  ) {
+    closeEquipmentDetailModal();
+    return;
+  }
+  state.selectedEquipmentCode = equipCode;
+  state.selectedEquipmentImage = imageSrc || "";
+  updateSelectedEquipmentHighlight();
+  renderEquipmentDetailModal();
 }
 
 function renderCharacterSkillSummary(character) {
@@ -3266,9 +3340,6 @@ function renderEquipment(character) {
         row.dataset.equipCode = equipCode;
       }
       body.appendChild(row);
-      if (isSelected && equipCode) {
-        body.appendChild(renderEquipmentEffectsRow(equipCode, character));
-      }
     });
 
     table.append(head, body);
@@ -3291,6 +3362,11 @@ function rememberRankingPosition() {
 function restoreRankingPosition() {
   state.selectedCharacter = null;
   state.selectedEquipmentCode = null;
+  state.selectedEquipmentImage = "";
+  if (typeof document !== "undefined") {
+    const detailDialog = document.querySelector("#equipment-detail-dialog");
+    if (detailDialog?.open) detailDialog.close();
+  }
   if (typeof window === "undefined" || typeof window.scrollTo !== "function") return;
   const targetY = state.rankingScrollTop || 0;
   requestAnimationFrame(() => {
@@ -3299,10 +3375,12 @@ function restoreRankingPosition() {
 }
 
 document.addEventListener("click", (event) => {
-  const equipClose = event.target?.closest?.("#equipment-dialog .equipment-effect-close");
-  if (equipClose) {
-    state.selectedEquipmentCode = null;
-    if (state.selectedCharacter) renderEquipment(state.selectedCharacter);
+  const detailDialog = document.querySelector("#equipment-detail-dialog");
+  if (
+    detailDialog?.open &&
+    (event.target?.matches?.("#equipment-detail-close") || event.target === detailDialog)
+  ) {
+    closeEquipmentDetailModal();
     return;
   }
 
@@ -3310,7 +3388,9 @@ document.addEventListener("click", (event) => {
     "#equipment-dialog .equipment-item-button[data-equip-code], #equipment-dialog tr.equipment-row[data-equip-code]"
   );
   if (equipTrigger && !event.target?.closest?.("a")) {
-    toggleEquipmentSelection(equipTrigger.dataset.equipCode);
+    const row = equipTrigger.closest?.("tr.equipment-row[data-equip-code]") || equipTrigger;
+    const imgSrc = row?.querySelector?.(".equipment-image")?.src || equipTrigger.querySelector?.("img")?.src || "";
+    toggleEquipmentSelection(equipTrigger.dataset.equipCode, imgSrc);
     return;
   }
 
@@ -3341,4 +3421,6 @@ document.addEventListener("click", (event) => {
 document.addEventListener("DOMContentLoaded", () => {
   const dialog = document.querySelector("#equipment-dialog");
   dialog?.addEventListener("close", restoreRankingPosition);
+  const detailDialog = document.querySelector("#equipment-detail-dialog");
+  detailDialog?.addEventListener("close", clearEquipmentDetailState);
 });

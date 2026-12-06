@@ -153,11 +153,22 @@ function loadFrontendRuntime() {
   const contentEl = makeElement("div");
   contentEl.id = "equipment-content";
   dialogEl.appendChild(contentEl);
+  const detailDialogEl = makeElement("dialog");
+  detailDialogEl.id = "equipment-detail-dialog";
+  const detailCloseEl = makeElement("button");
+  detailCloseEl.id = "equipment-detail-close";
+  detailCloseEl.className = "equipment-close";
+  const detailContentEl = makeElement("div");
+  detailContentEl.id = "equipment-detail-content";
+  detailDialogEl.append(detailCloseEl, detailContentEl);
   const domById = new Map([
     ["#equipment-dialog", dialogEl],
     ["#equipment-title", makeElement("h2")],
     ["#equipment-content", contentEl],
     ["#equipment-close", makeElement("button")],
+    ["#equipment-detail-dialog", detailDialogEl],
+    ["#equipment-detail-close", detailCloseEl],
+    ["#equipment-detail-content", detailContentEl],
   ]);
   const docListeners = {};
   const doc = {
@@ -299,6 +310,10 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
 
   api.renderEquipment(character);
   const content = domById.get("#equipment-content");
+  const detailDialog = domById.get("#equipment-detail-dialog");
+  const detailContent = domById.get("#equipment-detail-content");
+  const detailClose = domById.get("#equipment-detail-close");
+  const initialRowCount = findAll(content, (el) => el.tagName === "TR").length;
   const itemBtn = findAll(content, (el) => el.className === "equipment-item-button")[0];
   assert.ok(itemBtn);
   assert.equal(itemBtn.dataset.equipCode, "eq_2608_wpn_19");
@@ -309,14 +324,17 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   assert.ok(img);
   doc.dispatchClick(img);
 
+  // Underlying table must NOT insert inline rows or shift equipment items
+  assert.equal(findAll(content, (el) => el.className === "equipment-effect-row").length, 0);
+  assert.equal(findAll(content, (el) => el.tagName === "TR").length, initialRowCount);
   assert.equal(api.state.selectedEquipmentCode, "eq_2608_wpn_19");
-  const effectRow = findAll(content, (el) => el.className === "equipment-effect-row")[0];
-  assert.ok(effectRow);
-  const link = findAll(effectRow, (el) => el.className === "equipment-effect-link")[0];
+  assert.equal(detailDialog.open, true);
+
+  const link = findAll(detailContent, (el) => el.className === "equipment-effect-link")[0];
   assert.equal(link.href, "https://rangers.lerico.net/ja/equipment/eq_2608_wpn_19");
-  const headings = findAll(effectRow, (el) => el.tagName === "H4").map((el) => el.textContent);
+  const headings = findAll(detailContent, (el) => el.tagName === "H4").map((el) => el.textContent);
   assert.deepEqual(headings, ["基本効果", "スキル＋"]);
-  const text = collectText(effectRow);
+  const text = collectText(detailContent);
   assert.match(text, /\+74\.0%/);
   assert.match(text, /\+3\.5秒/);
   assert.match(text, /SKILL\+5/);
@@ -324,9 +342,10 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   assert.doesNotMatch(text, /切り替え/);
   assert.doesNotMatch(text, /クリスタル|extraction/i);
 
-  // Tapping the same equipment row again via delegated document click closes the panel
-  const selectedRow = findAll(content, (el) => el.tagName === "TR" && el.dataset?.equipCode === "eq_2608_wpn_19")[0];
-  doc.dispatchClick(selectedRow);
-  assert.equal(api.state.selectedEquipmentCode, null);
-  assert.equal(findAll(content, (el) => el.className === "equipment-effect-row").length, 0);
+  // Closing the detail overlay leaves the underlying ranking modal open with zero table shift
+  doc.dispatchClick(detailClose);
+  detailDialog.listeners?.close?.forEach((fn) => fn());
+  assert.equal(detailDialog.open, false);
+  assert.equal(domById.get("#equipment-dialog").open, true);
+  assert.equal(findAll(content, (el) => el.tagName === "TR").length, initialRowCount);
 });

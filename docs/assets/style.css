@@ -1606,28 +1606,35 @@ a.equipment-character-name:focus-visible {
   box-shadow: 0 0 0 2px rgb(31 157 104 / 22%);
 }
 
-.equipment-effect-row td {
-  padding: 0.25rem 0.45rem 0.65rem;
-  text-align: left;
-  background: var(--surface-light);
-  border-top: 0;
+.equipment-detail-dialog {
+  width: min(560px, calc(100% - 1.5rem));
+  max-height: min(85vh, 42rem);
+  padding: 1.15rem 1.25rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 20px 50px rgb(36 48 63 / 24%);
 }
 
-.equipment-effect-card {
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
-  padding: 0.75rem 0.9rem;
-  box-shadow: 0 3px 10px rgb(36 48 63 / 8%);
+.equipment-detail-dialog::backdrop {
+  background: rgb(36 48 63 / 38%);
+  backdrop-filter: blur(2px);
+}
+
+.equipment-detail-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 
 .equipment-effect-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.55rem;
-  padding-bottom: 0.45rem;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+  padding: 0 2.75rem 0.6rem 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1669,30 +1676,6 @@ a.equipment-character-name:focus-visible {
 .equipment-effect-link:hover,
 .equipment-effect-link:focus-visible {
   color: #1f5d96;
-}
-
-.equipment-effect-close {
-  width: 1.85rem;
-  height: 1.85rem;
-  min-width: 1.85rem;
-  min-height: 1.85rem;
-  padding: 0;
-  flex: 0 0 auto;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-light);
-  color: var(--muted);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.equipment-effect-close:hover {
-  color: var(--text);
-  border-color: var(--accent);
 }
 
 .equipment-effect-sections {
@@ -1873,8 +1856,10 @@ a.equipment-character-name:focus-visible {
     font-size: 0.78rem;
   }
 
-  .equipment-effect-card {
-    padding: 0.6rem 0.7rem;
+  .equipment-detail-dialog {
+    width: calc(100% - 1rem);
+    max-height: 88vh;
+    padding: 0.9rem 1rem;
   }
 
   .equipment-effect-sections {
