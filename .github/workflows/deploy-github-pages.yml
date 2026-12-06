@@ -8,6 +8,7 @@ on:
       - "docs/**"
       - "community/**"
       - "scripts/update_community_characters.py"
+      - "scripts/update_equipment_effects.py"
       - ".github/workflows/deploy-github-pages.yml"
 
 permissions:
@@ -71,6 +72,7 @@ jobs:
           test -s docs/data/community_characters.json
           test -s docs/data/community_ranger_details.json
           test -s docs/data/community_archive_seed.json
+          test -s docs/data/equipment_effects.json
           grep -q 'id="community-board-entry-slot"' docs/index.html
           grep -q 'id="board-root"' docs/boards/index.html
           community_entry_version="$(git hash-object docs/assets/community-entry.js | cut -c1-12)"

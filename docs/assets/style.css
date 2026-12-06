@@ -1542,6 +1542,204 @@ a.equipment-character-name:focus-visible {
   font-size: 0.88rem;
 }
 
+.equipment-tap-hint {
+  margin: 0.65rem 0 0.35rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: left;
+}
+
+.equipment-row.is-interactive {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+@media (hover: hover) {
+  .equipment-row.is-interactive:hover {
+    background: var(--surface-light);
+  }
+}
+
+.equipment-row.is-selected,
+.equipment-row.is-selected:hover {
+  background: var(--accent-soft);
+}
+
+.equipment-item-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0.55rem;
+}
+
+.equipment-item-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.equipment-row.is-selected .equipment-image {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgb(31 157 104 / 22%);
+}
+
+.equipment-effect-row td {
+  padding: 0.25rem 0.45rem 0.65rem;
+  text-align: left;
+  background: var(--surface-light);
+  border-top: 0;
+}
+
+.equipment-effect-card {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.9rem;
+  box-shadow: 0 3px 10px rgb(36 48 63 / 8%);
+}
+
+.equipment-effect-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.equipment-effect-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.equipment-effect-grade {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border: 1px solid rgb(31 157 104 / 35%);
+  white-space: nowrap;
+}
+
+.equipment-effect-link {
+  color: #2f74b5;
+  font-weight: 800;
+  font-size: 0.92rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.equipment-effect-link:visited {
+  color: #2f74b5;
+}
+
+.equipment-effect-link:hover,
+.equipment-effect-link:focus-visible {
+  color: #1f5d96;
+}
+
+.equipment-effect-close {
+  width: 1.85rem;
+  height: 1.85rem;
+  min-width: 1.85rem;
+  min-height: 1.85rem;
+  padding: 0;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-light);
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.equipment-effect-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.equipment-effect-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+}
+
+.equipment-effect-section {
+  min-width: 0;
+}
+
+.equipment-effect-section h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--accent-dark);
+  letter-spacing: 0.02em;
+}
+
+.equipment-effect-list {
+  display: grid;
+  gap: 0.22rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipment-effect-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  padding: 0.22rem 0.45rem;
+  border-radius: 0.4rem;
+  background: var(--background);
+}
+
+.equipment-effect-label {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.equipment-effect-value {
+  color: var(--text);
+  font-weight: 800;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.equipment-effect-step {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.equipment-effect-status,
+.equipment-effect-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
 @media (max-width: 600px) {
   .equipment-dialog {
     width: calc(100% - 0.5rem);
@@ -1655,5 +1853,25 @@ a.equipment-character-name:focus-visible {
 
   .equipment-table .number-cell {
     font-size: 0.78rem;
+  }
+
+  .equipment-effect-card {
+    padding: 0.6rem 0.7rem;
+  }
+
+  .equipment-effect-sections {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .equipment-effect-item {
+    font-size: 0.78rem;
+    flex-wrap: wrap;
+  }
+
+  .equipment-effect-value {
+    white-space: normal;
+    margin-left: auto;
+    text-align: right;
   }
 }

@@ -1,4 +1,4 @@
-import { fetchRangerLive, refreshRegistryFromGitHubPages } from "../shared/discovery.mjs";
+import { fetchEquipmentLive, fetchRangerLive, refreshRegistryFromGitHubPages } from "../shared/discovery.mjs";
 import { handleApiRequest } from "../shared/handler.mjs";
 import { createD1Store, createR2MediaStore } from "./d1-store.mjs";
 
@@ -90,6 +90,7 @@ export default {
       env,
       staticData: {},
       fetchRangerLive,
+      fetchEquipmentLive,
     });
 
     if (res.headers.get("X-LR-Fallback-Month") === "1") {

@@ -732,6 +732,15 @@ def main() -> int:
     print(f"Updated {len(registry['characters'])} characters across {len(by_month)} months; {len(details['units'])} unit details.")
     for month, items in sorted(by_month.items(), reverse=True):
         print(f"  {month}: {', '.join(items)}")
+    try:
+        try:
+            from update_equipment_effects import sync_equipment_effects
+        except ImportError:
+            from scripts.update_equipment_effects import sync_equipment_effects
+        equip_payload = sync_equipment_effects()
+        print(f"Synced {len(equip_payload.get('items') or {})} equipment effects.")
+    except (OSError, HTTPError, URLError, http.client.HTTPException, ValueError, RuntimeError) as exc:
+        print(f"Warning: equipment effects sync skipped: {exc}", file=sys.stderr)
     return 0
 
 

@@ -36,6 +36,23 @@ test("full community backend CRUD, archive preservation, media upload, and owner
             },
           }
         : null,
+    fetchEquipmentLive: async (item) =>
+      item === "eq_mock_wpn_01"
+        ? {
+            itemCode: "eq_mock_wpn_01",
+            grade: 9,
+            languages: {
+              ja: {
+                itemCode: "eq_mock_wpn_01",
+                grade: 9,
+                name: "モック武器",
+                sourceUrl: "https://rangers.lerico.net/ja/equipment/eq_mock_wpn_01",
+                basic: [{ label: "体力(%)", value: "+80.0%" }],
+                skillPlus: [{ label: "スキル回避率アップ", value: "+10.0%", step: "+2.0%/SKILL+" }],
+              },
+            },
+          }
+        : null,
   });
 
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -239,11 +256,39 @@ test("full community backend CRUD, archive preservation, media upload, and owner
   assert.equal(pinnedPost.likes, 1);
   assert.equal(pinnedPost.replies, 1);
 
-  // 8. Live ranger lookup fallback & cache
+  // 8. Live ranger & equipment lookup fallback & cache
   const mockRi = await fetch(`${baseUrl}/api/ranger-info?unit=u1600e-mock&lang=ja`);
   assert.equal(mockRi.status, 200);
   const mockJson = await mockRi.json();
   assert.equal(mockJson.displayName, "モックキャラ");
+
+  const eqStaticJa = await fetch(`${baseUrl}/api/equip-info?item=eq_2608_wpn_19&lang=ja`);
+  assert.equal(eqStaticJa.status, 200);
+  const eqStaticPayload = await eqStaticJa.json();
+  assert.equal(eqStaticPayload.itemCode, "eq_2608_wpn_19");
+  assert.equal(eqStaticPayload.grade, 9);
+  assert.equal(eqStaticPayload.sourceUrl, "https://rangers.lerico.net/ja/equipment/eq_2608_wpn_19");
+  assert.ok(Array.isArray(eqStaticPayload.basic) && eqStaticPayload.basic.length >= 1);
+  assert.ok(Array.isArray(eqStaticPayload.skillPlus) && eqStaticPayload.skillPlus.length >= 1);
+  assert.equal("switchCode" in eqStaticPayload, false);
+  assert.equal("goodGearAttr" in eqStaticPayload, false);
+
+  const eqStaticTh = await fetch(`${baseUrl}/api/equip-info?item=eq_2608_wpn_19&lang=th`);
+  assert.equal(eqStaticTh.status, 200);
+  const eqStaticThPayload = await eqStaticTh.json();
+  assert.equal(eqStaticThPayload.sourceUrl, "https://rangers.lerico.net/en/equipment/eq_2608_wpn_19");
+
+  const eqLive = await fetch(`${baseUrl}/api/equip-info?item=eq_mock_wpn_01&lang=ja`);
+  assert.equal(eqLive.status, 200);
+  const eqLiveJson = await eqLive.json();
+  assert.equal(eqLiveJson.name, "モック武器");
+  assert.equal(eqLiveJson.basic[0].value, "+80.0%");
+  assert.equal(eqLiveJson.skillPlus[0].step, "+2.0%/SKILL+");
+
+  const eqInvalid = await fetch(`${baseUrl}/api/equip-info?item=../bad&lang=ja`);
+  assert.equal(eqInvalid.status, 400);
+  const eqMissing = await fetch(`${baseUrl}/api/equip-info?item=eq_9999_wpn_99&lang=ja`);
+  assert.equal(eqMissing.status, 404);
 
   // 9. Future month without releases falls back cleanly when ?month= is omitted
   const futureRes = await fetch(`${baseUrl}/api/board?month=2099-01`, {

@@ -5,6 +5,7 @@ import {
   verifyOwnerToken,
   verifyViewerToken,
 } from "./crypto.mjs";
+import { formatStaticEquipEntry } from "./discovery.mjs";
 
 const ALLOWED_LANGS = new Set(["ja", "en", "zh", "th"]);
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -13,6 +14,7 @@ const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 const VIDEO_PART_SIZE = 5 * 1024 * 1024;
 const UNIT_RE = /^u\d+[a-z]?-[a-z0-9_-]{1,80}$/i;
+const EQUIP_RE = /^eq_[a-z0-9_]{1,80}$/i;
 const MONTH_RE = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const BADGES = new Set(["video_contributor", "helpful_contributor"]);
 const FLAGS_DEFAULT = Object.freeze({
@@ -257,7 +259,7 @@ function isWritableMonth(month, currentMonth) {
 }
 
 export async function handleApiRequest(request, ctx) {
-  const { store, media, env = {}, staticData = {}, fetchRangerLive } = ctx;
+  const { store, media, env = {}, staticData = {}, fetchRangerLive, fetchEquipmentLive } = ctx;
   const url = new URL(request.url);
   const path = url.pathname;
   const cors = corsHeaders(request, url, env);
@@ -385,6 +387,33 @@ export async function handleApiRequest(request, ctx) {
         return jsonResponse({ error: "not_found" }, 404, cors);
       }
       const payload = unitObj.languages[lang];
+      return jsonResponse(payload, 200, { ...cors, "Cache-Control": "public, max-age=300" });
+    }
+
+    if (path === "/api/equip-info" && request.method === "GET") {
+      const item = String(url.searchParams.get("item") || "").trim();
+      const lang = String(url.searchParams.get("lang") || "ja").trim();
+      if (!EQUIP_RE.test(item) || !ALLOWED_LANGS.has(lang)) {
+        return jsonResponse({ error: "invalid_text" }, 400, cors);
+      }
+      const equipCatalog = staticData.getEquipmentEffects ? staticData.getEquipmentEffects() : null;
+      let payload = null;
+      if (equipCatalog?.items?.[item]) {
+        payload = formatStaticEquipEntry(item, equipCatalog.items[item], equipCatalog.i18n, lang);
+      }
+      if (!payload) {
+        let equipObj = await store.getMetadataCache(`equip:${item}`);
+        if (!equipObj && fetchEquipmentLive) {
+          equipObj = await fetchEquipmentLive(item);
+          if (equipObj) {
+            await store.setMetadataCache(`equip:${item}`, equipObj);
+          }
+        }
+        payload = equipObj?.languages?.[lang] || null;
+      }
+      if (!payload) {
+        return jsonResponse({ error: "not_found" }, 404, cors);
+      }
       return jsonResponse(payload, 200, { ...cors, "Cache-Control": "public, max-age=300" });
     }
 

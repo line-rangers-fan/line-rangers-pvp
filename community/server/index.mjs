@@ -3,7 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fetchRangerLive, seedStoreFromSnapshots } from "../shared/discovery.mjs";
+import { fetchEquipmentLive, fetchRangerLive, seedStoreFromSnapshots } from "../shared/discovery.mjs";
 import { handleApiRequest } from "../shared/handler.mjs";
 import { createFsMediaStore, createNodeSqliteStore } from "./sqlite-store.mjs";
 
@@ -74,7 +74,7 @@ function readJsonSafe(filePath) {
   }
 }
 
-export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fetchRangerLive: customFetchRangerLive } = {}) {
+export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fetchRangerLive: customFetchRangerLive, fetchEquipmentLive: customFetchEquipmentLive } = {}) {
   const env = { ...loadLocalEnv(), ...envOverrides };
   const resolvedDb = dbPath || path.join(DATA_DIR, "community.sqlite");
   const resolvedMedia = mediaDir || path.join(DATA_DIR, "media");
@@ -97,8 +97,10 @@ export async function createAppServer({ dbPath, mediaDir, envOverrides = {}, fet
         env,
         staticData: {
           getRangerDetails: () => readJsonSafe(path.join(DOCS_DIR, "data", "community_ranger_details.json")),
+          getEquipmentEffects: () => readJsonSafe(path.join(DOCS_DIR, "data", "equipment_effects.json")),
         },
         fetchRangerLive: customFetchRangerLive || fetchRangerLive,
+        fetchEquipmentLive: customFetchEquipmentLive || fetchEquipmentLive,
       });
     }
 

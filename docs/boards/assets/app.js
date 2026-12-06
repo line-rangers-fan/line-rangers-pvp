@@ -1424,7 +1424,7 @@ function renderModals(data, txt) {
 
   if (state.lightbox) {
     nodes.push(
-      el("div", { className: "modal-backdrop", role: "dialog", "aria-modal": "true", "aria-label": state.lightbox.alt || txt.openImage || "Image", onClick: () => ((state.lightbox = null), render()) }, [
+      el("div", { className: "modal-backdrop lightbox-backdrop", role: "dialog", "aria-modal": "true", "aria-label": state.lightbox.alt || txt.openImage || "Image", onClick: () => ((state.lightbox = null), render()) }, [
         el("button", {
           type: "button",
           className: "modal-close lightbox-close",

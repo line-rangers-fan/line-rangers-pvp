@@ -8,6 +8,9 @@ const LERICO_BASICS_URL = "https://rangers.lerico.net/api/getRangersBasics";
 const LERICO_SKILLS_URL = "https://rangers.lerico.net/api/getSkills";
 const LERICO_TRANSLATE_URL =
   "https://rangers.lerico.net/api/v2/translate?keys=ja:UNIT,en:UNIT,zh:UNIT,th:UNIT,ja:SKILL,en:SKILL,zh:SKILL,th:SKILL";
+const LERICO_EQUIPMENTS_URL = "https://rangers.lerico.net/api/v2/equipments";
+const LERICO_EQUIP_TRANSLATE_URL =
+  "https://rangers.lerico.net/api/v2/translate?keys=ja:CUSTOM,en:CUSTOM,zh:CUSTOM,th:CUSTOM,ja:EQUIP,en:EQUIP,zh:EQUIP,th:EQUIP";
 const SKILL_ICON_BASE = "https://rangers.lerico.net/res/skill_icon/";
 const CATALOG_TTL_MS = 30 * 60 * 1000;
 
@@ -74,6 +77,9 @@ const SKILL_ACTION_LABELS = {
 let catalogCache = null;
 let catalogLoadedAt = 0;
 let catalogInFlight = null;
+let equipCatalogCache = null;
+let equipCatalogLoadedAt = 0;
+let equipCatalogInFlight = null;
 
 function cleanText(raw) {
   return String(raw || "").replace(/\\n/g, " ").replace(/\s+/g, " ").trim();
@@ -269,6 +275,207 @@ export async function fetchRangerLive(unitCode, fetchImpl = fetch) {
   const row = catalog.basicsById.get(unitCode);
   if (!row) return null;
   return buildRangerDetailsFromCatalog(row, catalog.skillsByCode, catalog.translations);
+}
+
+const EQUIP_LANGS = ["ja", "en", "zh", "th"];
+const EQUIP_SECOND_FALLBACK = { ja: "秒", en: "s", zh: "秒", th: "วินาที" };
+
+function cleanEquipText(raw, lang) {
+  if (typeof raw !== "string") return "";
+  const sep = lang === "ja" || lang === "zh" ? "" : " ";
+  return raw
+    .replace(/\\n/g, "\n")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(sep)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function stripDurationSuffix(label) {
+  return String(label || "")
+    .replace(/\s*[\(（](?:秒|sec|วินาที)[\)）]\s*$/i, "")
+    .trim();
+}
+
+function formatEquipNumericPart(applyType, val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return null;
+  const kind = String(applyType || "");
+  if (kind.includes("ADD")) {
+    const decimals = Math.abs(n % 1) > 1e-9 ? 1 : 0;
+    const rounded = decimals ? Math.round(n * 10) / 10 : Math.round(n);
+    const absStr = Math.abs(rounded).toLocaleString("en-US", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    return { absStr, sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "" };
+  }
+  const decimals = Math.abs(n) >= 1 ? 0 : 1;
+  const factor = decimals ? 10 : 1;
+  const pct = n * 100;
+  const rounded = Math.round((pct + (pct >= 0 ? 1 : -1) * 1e-9) * factor) / factor;
+  return { absStr: Math.abs(rounded).toFixed(decimals), sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "%" };
+}
+
+function formatEquipRange(applyType, minVal, maxVal, unitOverride = "") {
+  const minPart = formatEquipNumericPart(applyType, minVal);
+  if (!minPart) return "";
+  const unit = unitOverride || minPart.unit;
+  if (minVal === maxVal || maxVal === undefined || maxVal === null) {
+    return `${minPart.sign}${minPart.absStr}${unit}`;
+  }
+  const maxPart = formatEquipNumericPart(applyType, maxVal);
+  if (!maxPart) return `${minPart.sign}${minPart.absStr}${unit}`;
+  const maxPrefix = maxPart.sign === "-" ? "-" : "";
+  return `${minPart.sign}${minPart.absStr} - ${maxPrefix}${maxPart.absStr}${unit}`;
+}
+
+export function formatStaticEquipEntry(itemCode, entry, i18n, lang) {
+  if (!entry || !i18n || !i18n[lang]) return null;
+  const tr = i18n[lang];
+  const sec = tr.second || EQUIP_SECOND_FALLBACK[lang] || "s";
+  const name = (entry.n && (entry.n[lang] || entry.n.en)) || itemCode;
+  const basic = (entry.b || []).map(([reinf, minVal, maxVal]) => ({
+    label: (tr.attr && tr.attr[reinf]) || reinf,
+    value: formatEquipRange(reinf, minVal, maxVal),
+  }));
+  const skillPlus = (entry.s || []).map(([key, target, applyType, step, minVal, maxVal]) => {
+    const label = (tr.eff && tr.eff[key]) || (tr.sp && tr.sp[key]) || key;
+    const isSub = target === "SUB";
+    const unitOverride = isSub ? sec : "";
+    return {
+      label,
+      value: formatEquipRange(applyType, minVal, maxVal, unitOverride),
+      step: step ? `${formatEquipRange(applyType, step, step, unitOverride)}/SKILL+` : "",
+    };
+  });
+  return {
+    itemCode,
+    grade: entry.g ?? null,
+    name,
+    sourceUrl: `https://rangers.lerico.net/${lang === "th" ? "en" : lang}/equipment/${encodeURIComponent(itemCode)}`,
+    basic,
+    skillPlus,
+  };
+}
+
+function buildEquipDetailsFromCatalog(item, attrsByNo, spByNo, translations) {
+  const languages = {};
+  for (const lang of EQUIP_LANGS) {
+    const cTr = translations[`${lang}:CUSTOM`] || {};
+    const eTr = translations[`${lang}:EQUIP`] || {};
+    const enETr = translations["en:EQUIP"] || {};
+    const jaCTr = translations["ja:CUSTOM"] || {};
+    const enCTr = translations["en:CUSTOM"] || {};
+    const sec = cleanEquipText(cTr.second || "", lang) || EQUIP_SECOND_FALLBACK[lang];
+    const enName = cleanEquipText(enETr[item.itemNameCode] || enETr[`${item.itemCode}_nm`], "en") || item.itemCode;
+    const name = cleanEquipText(eTr[item.itemNameCode] || eTr[`${item.itemCode}_nm`], lang) || enName;
+
+    const basic = [];
+    for (const field of ["attr1", "attr2", "attr3", "attr4"]) {
+      const attr = attrsByNo.get(item[field]);
+      if (!attr || !attr.reinforceType) continue;
+      const lbl = cleanEquipText(eTr[`GEAR_ATTR_${attr.reinforceType}_nm`] || enETr[`GEAR_ATTR_${attr.reinforceType}_nm`], lang) || attr.reinforceType;
+      basic.push({ label: lbl, value: formatEquipRange(attr.reinforceType, attr.minValue, attr.maxValue) });
+    }
+
+    const skillPlus = [];
+    for (const field of ["skillPlusAttr1", "skillPlusAttr2"]) {
+      const attrNo = item[field];
+      const spGroup = spByNo.get(attrNo);
+      if (!spGroup) continue;
+      for (const sp of spGroup) {
+        const effKey = `SKILLEFF_${sp.skillType}-${sp.buffFactorType}`.replace("-NONE", "");
+        let label = "";
+        if (effKey in jaCTr) {
+          label = cTr[effKey] || (spGroup.length === 1 ? eTr[`SKILL_PLUS_${attrNo}_nm`] : "") || enCTr[effKey] || jaCTr[effKey] || effKey;
+        } else {
+          label = eTr[`SKILL_PLUS_${attrNo}_nm`] || enETr[`SKILL_PLUS_${attrNo}_nm`] || effKey;
+        }
+        let cleanedLabel = cleanEquipText(label, lang);
+        const isSub = sp.targetFactorType === "SUB";
+        if (isSub && (!(effKey in jaCTr) || !cTr[effKey])) {
+          cleanedLabel = stripDurationSuffix(cleanedLabel);
+        }
+        const unitOverride = isSub ? sec : "";
+        const stepVal = Array.isArray(sp.stat_inc_amt) && sp.stat_inc_amt.length ? sp.stat_inc_amt[0] : 0;
+        skillPlus.push({
+          label: cleanedLabel,
+          value: formatEquipRange(sp.skillFactorApplyType, sp.minValue, sp.maxValue, unitOverride),
+          step: stepVal ? `${formatEquipRange(sp.skillFactorApplyType, stepVal, stepVal, unitOverride)}/SKILL+` : "",
+        });
+      }
+    }
+
+    languages[lang] = {
+      itemCode: item.itemCode,
+      grade: item.equipGrade ?? null,
+      name,
+      sourceUrl: `https://rangers.lerico.net/${lang === "th" ? "en" : lang}/equipment/${encodeURIComponent(item.itemCode)}`,
+      basic,
+      skillPlus,
+    };
+  }
+  return { itemCode: item.itemCode, grade: item.equipGrade ?? null, languages };
+}
+
+async function loadLericoEquipCatalog(fetchImpl = fetch) {
+  const now = Date.now();
+  if (equipCatalogCache && now - equipCatalogLoadedAt < CATALOG_TTL_MS) {
+    return equipCatalogCache;
+  }
+  if (equipCatalogInFlight) return equipCatalogInFlight;
+  equipCatalogInFlight = (async () => {
+    const fetchOpts = {
+      headers: { accept: "application/json", origin: "https://rangers.lerico.net" },
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
+    };
+    const [eRes, tRes] = await Promise.all([
+      fetchImpl(LERICO_EQUIPMENTS_URL, fetchOpts),
+      fetchImpl(LERICO_EQUIP_TRANSLATE_URL, fetchOpts),
+    ]);
+    if (!eRes.ok || !tRes.ok) return null;
+    const [equipData, translations] = await Promise.all([eRes.json(), tRes.json()]);
+    const itemsByCode = new Map();
+    for (const row of Array.isArray(equipData?.equipments) ? equipData.equipments : []) {
+      if (row?.itemCode) itemsByCode.set(row.itemCode, row);
+    }
+    const attrsByNo = new Map();
+    for (const row of Array.isArray(equipData?.attributes) ? equipData.attributes : []) {
+      if (typeof row?.attrNo === "number") attrsByNo.set(row.attrNo, row);
+    }
+    const spByNo = new Map();
+    for (const row of Array.isArray(equipData?.spAttributes) ? equipData.spAttributes : []) {
+      if (typeof row?.attrNo === "number") {
+        const list = spByNo.get(row.attrNo) || [];
+        list.push(row);
+        spByNo.set(row.attrNo, list);
+      }
+    }
+    equipCatalogCache = { itemsByCode, attrsByNo, spByNo, translations: translations || {} };
+    equipCatalogLoadedAt = Date.now();
+    return equipCatalogCache;
+  })()
+    .catch(() => null)
+    .finally(() => {
+      equipCatalogInFlight = null;
+    });
+  return equipCatalogInFlight;
+}
+
+/**
+ * Fetch localized basic effects and SKILL+ attributes for a single equipment item from Lerico.
+ */
+export async function fetchEquipmentLive(itemCode, fetchImpl = fetch) {
+  if (!itemCode) return null;
+  const catalog = await loadLericoEquipCatalog(fetchImpl);
+  if (!catalog) return null;
+  const item = catalog.itemsByCode.get(itemCode);
+  if (!item) return null;
+  return buildEquipDetailsFromCatalog(item, catalog.attrsByNo, catalog.spByNo, catalog.translations);
 }
 
 export async function seedStoreFromSnapshots(store, charactersPayload, archivePayload, rangerDetailsPayload) {

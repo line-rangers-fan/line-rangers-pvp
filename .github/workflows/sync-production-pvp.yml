@@ -49,7 +49,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           pushed="false"
           for attempt in 1 2 3; do
-            git add docs/data/community_characters.json docs/data/community_ranger_details.json
+            git add docs/data/community_characters.json docs/data/community_ranger_details.json docs/data/equipment_effects.json
             if git diff --cached --quiet; then
               echo "No monthly character metadata changes detected."
               break

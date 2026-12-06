@@ -13,6 +13,9 @@ const RANGER_INFO_DEFERRED_RETRY_MS = 4_000;
 const RANGER_INFO_RETRY_COOLDOWN_MS = 15_000;
 const RANGER_INFO_SCHEMA_VERSION = "4";
 const RANGER_INFO_WORKER_URL = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev/api/ranger-info";
+const EQUIPMENT_EFFECTS_PATH = "./data/equipment_effects.json";
+const MAX_EQUIP_EFFECTS_JSON_BYTES = 2 * 1024 * 1024;
+const EQUIP_INFO_WORKER_URL = "https://line-rangers-pvp-community-v2.n-yu1791.workers.dev/api/equip-info";
 const MAX_JSON_TEXT_CHARACTERS = 4 * 1024 * 1024;
 // Equipment rankings across 96 snapshots exceed the latest-data budget.
 const MAX_HISTORY_JSON_BYTES = 16 * 1024 * 1024;
@@ -117,6 +120,12 @@ const equipmentTranslations = {
     skillLoading: "スキル情報を読み込んでいます…",
     skillUnavailable: "スキル情報を取得できませんでした。少し待ってから、もう一度キャラを開いてください。",
     characterDetailHint: "キャラ名をタップすると詳細情報を開きます",
+    equipmentTapHint: "装備をタップすると効果（基本効果・スキル＋）が見れます",
+    basicEffect: "基本効果",
+    skillPlus: "スキル＋",
+    noneEffect: "なし",
+    equipLoading: "装備効果を読み込んでいます…",
+    equipUnavailable: "装備効果を取得できませんでした。",
     weapon: "武器",
     armor: "防具",
     accessory: "アクセサリー",
@@ -138,6 +147,12 @@ const equipmentTranslations = {
     skillLoading: "Loading skill information…",
     skillUnavailable: "Skill information is unavailable. Please wait a moment and open the character again.",
     characterDetailHint: "Tap the character name to open full details",
+    equipmentTapHint: "Tap gear to view effects (Basic & SKILL+)",
+    basicEffect: "Basic Effects",
+    skillPlus: "SKILL+",
+    noneEffect: "None",
+    equipLoading: "Loading equipment effects…",
+    equipUnavailable: "Equipment effects are unavailable.",
     weapon: "Weapon",
     armor: "Armor",
     accessory: "Accessory",
@@ -158,6 +173,12 @@ const equipmentTranslations = {
     skillLoading: "正在載入技能資訊…",
     skillUnavailable: "目前無法取得技能資訊。請稍候片刻後重新開啟角色。",
     characterDetailHint: "點選角色名稱即可開啟詳細資訊",
+    equipmentTapHint: "點選裝備即可查看效果（基本效果・技能＋）",
+    basicEffect: "基本效果",
+    skillPlus: "技能＋",
+    noneEffect: "無",
+    equipLoading: "正在載入裝備效果…",
+    equipUnavailable: "目前無法取得裝備效果。",
     weapon: "武器",
     armor: "防具",
     accessory: "飾品",
@@ -178,6 +199,12 @@ const equipmentTranslations = {
     skillLoading: "กำลังโหลดข้อมูลสกิล…",
     skillUnavailable: "ไม่สามารถโหลดข้อมูลสกิลได้ โปรดรอสักครู่แล้วเปิดตัวละครอีกครั้ง",
     characterDetailHint: "แตะชื่อตัวละครเพื่อเปิดข้อมูลโดยละเอียด",
+    equipmentTapHint: "แตะอุปกรณ์เพื่อดูเอฟเฟกต์ (พื้นฐาน & SKILL+)",
+    basicEffect: "เอฟเฟกต์พื้นฐาน",
+    skillPlus: "SKILL+",
+    noneEffect: "ไม่มี",
+    equipLoading: "กำลังโหลดเอฟเฟกต์อุปกรณ์…",
+    equipUnavailable: "ไม่สามารถโหลดเอฟเฟกต์อุปกรณ์ได้",
     weapon: "อาวุธ",
     armor: "เกราะ",
     accessory: "เครื่องประดับ",
@@ -900,6 +927,13 @@ const state = {
   rangerInfoDeferredRetry: new Set(),
   rangerInfoFailed: new Map(),
   selectedEquipmentType: "WEAPON",
+  selectedEquipmentCode: null,
+  equipmentCatalog: null,
+  equipmentCatalogPromise: null,
+  equipmentCatalogFailed: false,
+  equipInfo: new Map(),
+  equipInfoPending: new Set(),
+  equipInfoFailed: new Set(),
   selectedRankPeriod: "day",
   rankingScrollTop: 0,
   suppressCharacterTapUntil: 0,
@@ -2461,12 +2495,296 @@ function createEquipmentTab(type, label, isSelected, character) {
   button.textContent = label;
   button.addEventListener("click", () => {
     state.selectedEquipmentType = type;
+    state.selectedEquipmentCode = null;
     renderEquipment(character);
   });
   return button;
 }
 
 const SAFE_RANGER_UNIT_CODE = /^[A-Za-z0-9_-]{1,80}$/;
+const SAFE_EQUIP_CODE = /^eq_[a-z0-9_]{1,80}$/i;
+const EQUIP_SECOND_FALLBACK = { ja: "秒", en: "s", zh: "秒", th: "วินาที" };
+
+function extractEquipmentCode(item) {
+  const direct = String(item?.item_code || "").trim();
+  if (SAFE_EQUIP_CODE.test(direct)) return direct;
+  const img = String(item?.image || "");
+  const match = /\/(eq_[a-z0-9_]+)_icon\.png(?:[?#].*)?$/i.exec(img);
+  return match && SAFE_EQUIP_CODE.test(match[1]) ? match[1] : "";
+}
+
+function equipDetailUrl(itemCode, language = rangerInfoLanguage()) {
+  if (!SAFE_EQUIP_CODE.test(String(itemCode || ""))) return "";
+  const sourceLang = rangerSourceLanguage(language);
+  return `https://rangers.lerico.net/${sourceLang}/equipment/${encodeURIComponent(itemCode)}`;
+}
+
+function formatEquipNumericPart(applyType, val) {
+  if (val === null || val === undefined || val === "") return null;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return null;
+  const kind = String(applyType || "");
+  if (kind.includes("ADD")) {
+    const decimals = Math.abs(n % 1) > 1e-9 ? 1 : 0;
+    const rounded = decimals ? Math.round(n * 10) / 10 : Math.round(n);
+    const absStr = Math.abs(rounded).toLocaleString("en-US", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    return { absStr, sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "" };
+  }
+  const decimals = Math.abs(n) >= 1 ? 0 : 1;
+  const factor = decimals ? 10 : 1;
+  const pct = n * 100;
+  const rounded = Math.round((pct + (pct >= 0 ? 1 : -1) * 1e-9) * factor) / factor;
+  return { absStr: Math.abs(rounded).toFixed(decimals), sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "%" };
+}
+
+function formatEquipRange(applyType, minVal, maxVal, unitOverride = "") {
+  const minPart = formatEquipNumericPart(applyType, minVal);
+  if (!minPart) return "";
+  const unit = unitOverride || minPart.unit;
+  if (minVal === maxVal || maxVal === undefined || maxVal === null) {
+    return `${minPart.sign}${minPart.absStr}${unit}`;
+  }
+  const maxPart = formatEquipNumericPart(applyType, maxVal);
+  if (!maxPart) return `${minPart.sign}${minPart.absStr}${unit}`;
+  const maxPrefix = maxPart.sign === "-" ? "-" : "";
+  return `${minPart.sign}${minPart.absStr} - ${maxPrefix}${maxPart.absStr}${unit}`;
+}
+
+function formatCatalogEquipmentEntry(itemCode, entry, i18n, language) {
+  const langKey = i18n && i18n[language] ? language : "en";
+  const tr = i18n?.[langKey];
+  if (!entry || !tr) return null;
+  const sec = tr.second || EQUIP_SECOND_FALLBACK[langKey] || "s";
+  const name = (entry.n && (entry.n[langKey] || entry.n.en)) || itemCode;
+  const basic = (entry.b || []).map(([reinf, minVal, maxVal]) => ({
+    label: (tr.attr && tr.attr[reinf]) || reinf,
+    value: formatEquipRange(reinf, minVal, maxVal),
+  }));
+  const skillPlus = (entry.s || []).map(([key, target, applyType, step, minVal, maxVal]) => {
+    const label = (tr.eff && tr.eff[key]) || (tr.sp && tr.sp[key]) || key;
+    const unitOverride = target === "SUB" ? sec : "";
+    return {
+      label,
+      value: formatEquipRange(applyType, minVal, maxVal, unitOverride),
+      step: step ? `${formatEquipRange(applyType, step, step, unitOverride)}/SKILL+` : "",
+    };
+  });
+  return {
+    itemCode,
+    grade: entry.g ?? null,
+    name,
+    sourceUrl: equipDetailUrl(itemCode, langKey),
+    basic,
+    skillPlus,
+  };
+}
+
+function equipInfoEndpoint(itemCode, language = rangerInfoLanguage()) {
+  if (!SAFE_EQUIP_CODE.test(String(itemCode || ""))) return "";
+  const params = new URLSearchParams({ item: itemCode, lang: language });
+  if (typeof window !== "undefined" && window.location?.hostname === "line-rangers-fan.github.io") {
+    return `${EQUIP_INFO_WORKER_URL}?${params.toString()}`;
+  }
+  return `/api/equip-info?${params.toString()}`;
+}
+
+function refreshOpenEquipmentDialog() {
+  if (
+    typeof document !== "undefined" &&
+    state.selectedCharacter &&
+    state.selectedEquipmentCode &&
+    document.querySelector("#equipment-dialog")?.open
+  ) {
+    renderEquipment(state.selectedCharacter);
+  }
+}
+
+async function loadEquipmentCatalog() {
+  if (state.equipmentCatalog) return state.equipmentCatalog;
+  if (state.equipmentCatalogPromise) return state.equipmentCatalogPromise;
+  state.equipmentCatalogPromise = fetchJsonWithLimits(
+    EQUIPMENT_EFFECTS_PATH,
+    "Equipment catalog unavailable.",
+    MAX_EQUIP_EFFECTS_JSON_BYTES
+  )
+    .then((payload) => {
+      if (payload && typeof payload === "object" && payload.items && payload.i18n) {
+        state.equipmentCatalog = payload;
+        state.equipmentCatalogFailed = false;
+        refreshOpenEquipmentDialog();
+        return payload;
+      }
+      throw new Error("Invalid equipment catalog.");
+    })
+    .catch(() => {
+      state.equipmentCatalogFailed = true;
+      refreshOpenEquipmentDialog();
+      return null;
+    })
+    .finally(() => {
+      state.equipmentCatalogPromise = null;
+    });
+  return state.equipmentCatalogPromise;
+}
+
+async function loadEquipmentFallback(itemCode, language) {
+  if (!SAFE_EQUIP_CODE.test(String(itemCode || ""))) return;
+  const cacheKey = `${itemCode}:${language}`;
+  if (state.equipInfo.has(cacheKey) || state.equipInfoPending.has(cacheKey) || state.equipInfoFailed.has(cacheKey)) {
+    return;
+  }
+  const endpoint = equipInfoEndpoint(itemCode, language);
+  if (!endpoint) return;
+  state.equipInfoPending.add(cacheKey);
+  try {
+    const payload = await fetchJsonWithLimits(endpoint, "Equipment effects unavailable.", MAX_RANGER_INFO_JSON_BYTES);
+    if (payload && payload.itemCode === itemCode && Array.isArray(payload.basic) && Array.isArray(payload.skillPlus)) {
+      state.equipInfo.set(cacheKey, payload);
+    } else {
+      state.equipInfoFailed.add(cacheKey);
+    }
+  } catch {
+    state.equipInfoFailed.add(cacheKey);
+  } finally {
+    state.equipInfoPending.delete(cacheKey);
+    refreshOpenEquipmentDialog();
+  }
+}
+
+function resolveEquipmentEffects(itemCode, language = rangerInfoLanguage()) {
+  if (!SAFE_EQUIP_CODE.test(String(itemCode || ""))) {
+    return { status: "unavailable", data: null };
+  }
+  const entry = state.equipmentCatalog?.items?.[itemCode];
+  if (entry) {
+    const data = formatCatalogEquipmentEntry(itemCode, entry, state.equipmentCatalog.i18n, language);
+    if (data) return { status: "ready", data };
+  }
+  if (!state.equipmentCatalog && !state.equipmentCatalogFailed) {
+    void loadEquipmentCatalog();
+    return { status: "loading", data: null };
+  }
+  const cacheKey = `${itemCode}:${language}`;
+  if (state.equipInfo.has(cacheKey)) {
+    return { status: "ready", data: state.equipInfo.get(cacheKey) };
+  }
+  if (!state.equipInfoFailed.has(cacheKey)) {
+    void loadEquipmentFallback(itemCode, language);
+    return { status: "loading", data: null };
+  }
+  return { status: "unavailable", data: null };
+}
+
+function createEquipmentEffectSection(headingText, rows, { isSkillPlus = false } = {}) {
+  const section = document.createElement("section");
+  section.className = "equipment-effect-section";
+  const heading = document.createElement("h4");
+  heading.textContent = headingText;
+  section.appendChild(heading);
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "equipment-effect-empty";
+    empty.textContent = et("noneEffect");
+    section.appendChild(empty);
+    return section;
+  }
+
+  const list = document.createElement("ul");
+  list.className = "equipment-effect-list";
+  rows.forEach((effect) => {
+    const li = document.createElement("li");
+    li.className = "equipment-effect-item";
+    const label = document.createElement("span");
+    label.className = "equipment-effect-label";
+    label.textContent = effect.label;
+    const value = document.createElement("span");
+    value.className = "equipment-effect-value";
+    value.append(document.createTextNode(effect.value || ""));
+    if (isSkillPlus && effect.step) {
+      const stepEl = document.createElement("small");
+      stepEl.className = "equipment-effect-step";
+      stepEl.textContent = ` (${effect.step})`;
+      value.appendChild(stepEl);
+    }
+    li.append(label, value);
+    list.appendChild(li);
+  });
+  section.appendChild(list);
+  return section;
+}
+
+function renderEquipmentEffectsRow(equipCode, character) {
+  const detailRow = document.createElement("tr");
+  detailRow.className = "equipment-effect-row";
+  const cell = document.createElement("td");
+  cell.colSpan = 5;
+
+  const card = document.createElement("div");
+  card.className = "equipment-effect-card";
+
+  const language = rangerInfoLanguage();
+  const { status, data } = resolveEquipmentEffects(equipCode, language);
+  const href = equipDetailUrl(equipCode, language);
+
+  const header = document.createElement("div");
+  header.className = "equipment-effect-header";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "equipment-effect-title-wrap";
+  if (data?.grade) {
+    const grade = document.createElement("span");
+    grade.className = "equipment-effect-grade";
+    grade.textContent = `★${data.grade}`;
+    titleWrap.appendChild(grade);
+  }
+  const link = document.createElement("a");
+  link.className = "equipment-effect-link";
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = `${data?.name || equipCode} ↗`;
+  titleWrap.appendChild(link);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "equipment-effect-close";
+  closeBtn.setAttribute("aria-label", et("close"));
+  closeBtn.textContent = "×";
+  closeBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    state.selectedEquipmentCode = null;
+    renderEquipment(character);
+  });
+  header.append(titleWrap, closeBtn);
+  card.appendChild(header);
+
+  if (status === "loading") {
+    const loading = document.createElement("p");
+    loading.className = "equipment-effect-status";
+    loading.textContent = et("equipLoading");
+    card.appendChild(loading);
+  } else if (status === "unavailable" || !data) {
+    const unavailable = document.createElement("p");
+    unavailable.className = "equipment-effect-status";
+    unavailable.textContent = et("equipUnavailable");
+    card.appendChild(unavailable);
+  } else {
+    const sections = document.createElement("div");
+    sections.className = "equipment-effect-sections";
+    sections.append(
+      createEquipmentEffectSection(et("basicEffect"), data.basic),
+      createEquipmentEffectSection(et("skillPlus"), data.skillPlus, { isSkillPlus: true })
+    );
+    card.appendChild(sections);
+  }
+
+  cell.appendChild(card);
+  detailRow.appendChild(cell);
+  return detailRow;
+}
 
 function rangerInfoLanguage() {
   return LANGUAGES.includes(state.language) ? state.language : "en";
@@ -2788,6 +3106,11 @@ function renderEquipment(character) {
   const rankings = character.equipment_rankings;
   if (!rankings || typeof rankings !== "object") return;
 
+  const wasSameCharacter = state.selectedCharacter?.unit_code === character.unit_code;
+  const prevScrollTop = wasSameCharacter ? dialog.scrollTop : 0;
+  if (!wasSameCharacter) {
+    state.selectedEquipmentCode = null;
+  }
   state.selectedCharacter = character;
   if (!rankings[state.selectedEquipmentType]) {
     state.selectedEquipmentType = "WEAPON";
@@ -2801,6 +3124,7 @@ function renderEquipment(character) {
 
   content.appendChild(renderCharacterSkillSummary(character));
   void loadRangerInfo(character);
+  void loadEquipmentCatalog();
 
   const tabList = document.createElement("div");
   tabList.className = "equipment-tabs";
@@ -2826,6 +3150,11 @@ function renderEquipment(character) {
     empty.textContent = et("noEquipment");
     content.appendChild(empty);
   } else {
+    const tapHint = document.createElement("p");
+    tapHint.className = "equipment-tap-hint";
+    tapHint.textContent = et("equipmentTapHint");
+    content.appendChild(tapHint);
+
     const wrapper = document.createElement("div");
     wrapper.className = "equipment-table-wrapper";
     const table = document.createElement("table");
@@ -2864,17 +3193,32 @@ function renderEquipment(character) {
         formatOccurrence: formatEquipmentCount,
       });
 
+      const equipCode = extractEquipmentCode(item);
+      const isSelected = Boolean(equipCode) && state.selectedEquipmentCode === equipCode;
+      const catalogEntry = equipCode ? state.equipmentCatalog?.items?.[equipCode] : null;
+      const equipName = catalogEntry?.n?.[rangerInfoLanguage()] || catalogEntry?.n?.en || "";
+
       const itemCell = document.createElement("td");
       itemCell.className = "equipment-icon-cell";
       const image = document.createElement("img");
       image.className = "equipment-image";
       image.src = item.image || "";
-      image.alt = et("equipment");
+      image.alt = equipName || et("equipment");
       image.loading = "lazy";
       image.decoding = "async";
       image.width = 36;
       image.height = 36;
-      itemCell.append(image);
+      if (equipCode) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "equipment-item-button";
+        button.setAttribute("aria-expanded", String(isSelected));
+        button.setAttribute("aria-label", equipName ? `${equipName} - ${et("basicEffect")}` : et("equipment"));
+        button.appendChild(image);
+        itemCell.appendChild(button);
+      } else {
+        itemCell.append(image);
+      }
 
       const count = document.createElement("td");
       count.className = "number-cell";
@@ -2889,7 +3233,18 @@ function renderEquipment(character) {
       rate.textContent = Number(item.adoption_rate || 0).toFixed(1) + "%";
 
       row.append(rank, itemCell, count, players, rate);
+      if (equipCode) {
+        row.className = isSelected ? "equipment-row is-interactive is-selected" : "equipment-row is-interactive";
+        row.dataset.equipCode = equipCode;
+        row.addEventListener("click", () => {
+          state.selectedEquipmentCode = isSelected ? null : equipCode;
+          renderEquipment(character);
+        });
+      }
       body.appendChild(row);
+      if (isSelected && equipCode) {
+        body.appendChild(renderEquipmentEffectsRow(equipCode, character));
+      }
     });
 
     table.append(head, body);
@@ -2900,6 +3255,9 @@ function renderEquipment(character) {
   if (!dialog.open) {
     dialog.showModal();
   }
+  if (wasSameCharacter && prevScrollTop > 0) {
+    dialog.scrollTop = prevScrollTop;
+  }
 }
 
 function rememberRankingPosition() {
@@ -2908,6 +3266,7 @@ function rememberRankingPosition() {
 
 function restoreRankingPosition() {
   state.selectedCharacter = null;
+  state.selectedEquipmentCode = null;
   if (typeof window === "undefined" || typeof window.scrollTo !== "function") return;
   const targetY = state.rankingScrollTop || 0;
   requestAnimationFrame(() => {
