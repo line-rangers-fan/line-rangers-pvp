@@ -31,6 +31,7 @@ function makeElement(tagName) {
     colSpan: 1,
     open: false,
     scrollTop: 0,
+    parentNode: null,
     setAttribute(name, value) {
       this.attributes[name] = String(value);
     },
@@ -44,12 +45,74 @@ function makeElement(tagName) {
     append(...nodes) {
       for (const n of nodes) {
         if (n === null || n === undefined) continue;
-        this.children.push(typeof n === "string" ? { nodeType: 3, textContent: n } : n);
+        const child = typeof n === "string" ? { nodeType: 3, textContent: n, parentNode: this } : n;
+        child.parentNode = this;
+        this.children.push(child);
       }
     },
     appendChild(node) {
+      node.parentNode = this;
       this.children.push(node);
       return node;
+    },
+    replaceWith(newNode) {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) {
+        newNode.parentNode = this.parentNode;
+        this.parentNode.children[idx] = newNode;
+      }
+    },
+    matches(selector) {
+      return selector
+        .split(",")
+        .map((s) => s.trim())
+        .some((part) => {
+          const tokens = part.split(/\s+/);
+          const leaf = tokens[tokens.length - 1];
+          const ancestors = tokens.slice(0, -1);
+          const matchSingle = (node, sel) => {
+            if (!node) return false;
+            let rem = sel;
+            const attrMatch = /\[data-([a-z-]+)\]/i.exec(rem);
+            if (attrMatch) {
+              const camel = attrMatch[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+              if (!node.dataset?.[camel]) return false;
+              rem = rem.replace(attrMatch[0], "");
+            }
+            const idMatch = /#([a-z0-9_-]+)/i.exec(rem);
+            if (idMatch) {
+              if (node.id !== idMatch[1]) return false;
+              rem = rem.replace(idMatch[0], "");
+            }
+            const clsMatches = [...rem.matchAll(/\.([a-z0-9_-]+)/gi)].map((m) => m[1]);
+            for (const cls of clsMatches) {
+              if (!String(node.className || "").split(/\s+/).includes(cls)) return false;
+              rem = rem.replace(`.${cls}`, "");
+            }
+            if (rem && node.tagName !== rem.toUpperCase()) return false;
+            return true;
+          };
+          if (!matchSingle(this, leaf)) return false;
+          let cur = this.parentNode;
+          for (let i = ancestors.length - 1; i >= 0; i -= 1) {
+            while (cur && !matchSingle(cur, ancestors[i])) cur = cur.parentNode;
+            if (!cur) return false;
+            cur = cur.parentNode;
+          }
+          return true;
+        });
+    },
+    closest(selector) {
+      let cur = this;
+      while (cur) {
+        if (typeof cur.matches === "function" && cur.matches(selector)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelector(selector) {
+      return findAll(this, (n) => typeof n.matches === "function" && n.matches(selector))[0] || null;
     },
     showModal() {
       this.open = true;
@@ -85,22 +148,37 @@ function findAll(node, predicate, out = []) {
 
 function loadFrontendRuntime() {
   const source = fs.readFileSync(new URL("../docs/assets/app.js", import.meta.url), "utf8");
+  const dialogEl = makeElement("dialog");
+  dialogEl.id = "equipment-dialog";
+  const contentEl = makeElement("div");
+  contentEl.id = "equipment-content";
+  dialogEl.appendChild(contentEl);
   const domById = new Map([
-    ["#equipment-dialog", makeElement("dialog")],
+    ["#equipment-dialog", dialogEl],
     ["#equipment-title", makeElement("h2")],
-    ["#equipment-content", makeElement("div")],
+    ["#equipment-content", contentEl],
     ["#equipment-close", makeElement("button")],
   ]);
+  const docListeners = {};
   const doc = {
+    listeners: docListeners,
     querySelector(sel) {
       return domById.get(sel) || null;
     },
-    addEventListener() {},
+    addEventListener(event, fn) {
+      if (!docListeners[event]) docListeners[event] = [];
+      docListeners[event].push(fn);
+    },
+    dispatchClick(target) {
+      for (const fn of docListeners.click || []) {
+        fn({ target, preventDefault() {}, stopPropagation() {} });
+      }
+    },
     createElement(tag) {
       return makeElement(tag);
     },
     createTextNode(text) {
-      return { nodeType: 3, textContent: String(text) };
+      return { nodeType: 3, textContent: String(text), parentNode: null };
     },
   };
   const win = {
@@ -139,7 +217,7 @@ function loadFrontendRuntime() {
     `${source}\nthis.__testApi = { state, extractEquipmentCode, equipDetailUrl, formatEquipRange, formatCatalogEquipmentEntry, renderEquipment, resolveEquipmentEffects };`,
     ctx,
   );
-  return { api: ctx.__testApi, domById };
+  return { api: ctx.__testApi, domById, doc };
 }
 
 test("equipment formatting matches Lerico Basic Effect and SKILL+ conventions", () => {
@@ -161,7 +239,7 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   const catalog = JSON.parse(
     fs.readFileSync(new URL("../docs/data/equipment_effects.json", import.meta.url), "utf8"),
   );
-  const { api, domById } = loadFrontendRuntime();
+  const { api, domById, doc } = loadFrontendRuntime();
   api.state.equipmentCatalog = catalog;
 
   const hoshinaWpnJa = api.formatCatalogEquipmentEntry(
@@ -214,11 +292,13 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   const content = domById.get("#equipment-content");
   const itemBtn = findAll(content, (el) => el.className === "equipment-item-button")[0];
   assert.ok(itemBtn);
+  assert.equal(itemBtn.dataset.equipCode, "eq_2608_wpn_19");
   assert.equal(itemBtn.getAttribute("aria-expanded"), "false");
 
-  const row = findAll(content, (el) => el.dataset?.equipCode === "eq_2608_wpn_19")[0];
-  assert.ok(row);
-  row.listeners.click[0]({ target: row });
+  // Tap directly on the nested <img> inside <button class="equipment-item-button">
+  const img = findAll(itemBtn, (el) => el.tagName === "IMG")[0];
+  assert.ok(img);
+  doc.dispatchClick(img);
 
   assert.equal(api.state.selectedEquipmentCode, "eq_2608_wpn_19");
   const effectRow = findAll(content, (el) => el.className === "equipment-effect-row")[0];
@@ -233,9 +313,9 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   assert.doesNotMatch(text, /切り替え/);
   assert.doesNotMatch(text, /クリスタル|extraction/i);
 
-  // Tapping the same equipment row again closes the panel
-  const selectedRow = findAll(content, (el) => el.dataset?.equipCode === "eq_2608_wpn_19")[0];
-  selectedRow.listeners.click[0]({ target: selectedRow });
+  // Tapping the same equipment row again via delegated document click closes the panel
+  const selectedRow = findAll(content, (el) => el.tagName === "TR" && el.dataset?.equipCode === "eq_2608_wpn_19")[0];
+  doc.dispatchClick(selectedRow);
   assert.equal(api.state.selectedEquipmentCode, null);
   assert.equal(findAll(content, (el) => el.className === "equipment-effect-row").length, 0);
 });

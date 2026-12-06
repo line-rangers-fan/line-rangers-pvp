@@ -1551,12 +1551,18 @@ a.equipment-character-name:focus-visible {
 
 .equipment-row.is-interactive {
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(31 157 104 / 18%);
   transition: background-color 0.12s ease;
 }
 
 @media (hover: hover) {
   .equipment-row.is-interactive:hover {
     background: var(--surface-light);
+  }
+  .equipment-row.is-interactive:hover .equipment-image {
+    border-color: var(--accent);
+    transform: translateY(-1px);
   }
 }
 
@@ -1575,7 +1581,19 @@ a.equipment-character-name:focus-visible {
   border: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(31 157 104 / 22%);
   border-radius: 0.55rem;
+  transition: transform 0.1s ease;
+}
+
+.equipment-item-button:active {
+  transform: scale(0.94);
+}
+
+.equipment-item-button .equipment-image {
+  box-shadow: 0 1px 4px rgb(36 48 63 / 14%);
+  transition: border-color 0.12s ease, transform 0.1s ease, box-shadow 0.12s ease;
 }
 
 .equipment-item-button:focus-visible {

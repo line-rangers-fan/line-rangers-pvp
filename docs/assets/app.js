@@ -2993,9 +2993,29 @@ async function loadRangerInfo(character, { finalAttempt = false } = {}) {
       state.selectedCharacter?.unit_code === unitCode &&
       document.querySelector("#equipment-dialog")?.open
     ) {
-      renderEquipment(state.selectedCharacter);
+      refreshCharacterSkillSummary();
     }
   }
+}
+
+function refreshCharacterSkillSummary() {
+  if (typeof document === "undefined" || !state.selectedCharacter) return;
+  const dialog = document.querySelector("#equipment-dialog");
+  const existingSummary =
+    typeof dialog?.querySelector === "function"
+      ? dialog.querySelector(".equipment-character-summary")
+      : null;
+  if (dialog?.open && existingSummary && typeof existingSummary.replaceWith === "function") {
+    existingSummary.replaceWith(renderCharacterSkillSummary(state.selectedCharacter));
+    return;
+  }
+  renderEquipment(state.selectedCharacter);
+}
+
+function toggleEquipmentSelection(equipCode) {
+  if (!SAFE_EQUIP_CODE.test(String(equipCode || "")) || !state.selectedCharacter) return;
+  state.selectedEquipmentCode = state.selectedEquipmentCode === equipCode ? null : equipCode;
+  renderEquipment(state.selectedCharacter);
 }
 
 function renderCharacterSkillSummary(character) {
@@ -3212,6 +3232,7 @@ function renderEquipment(character) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "equipment-item-button";
+        button.dataset.equipCode = equipCode;
         button.setAttribute("aria-expanded", String(isSelected));
         button.setAttribute("aria-label", equipName ? `${equipName} - ${et("basicEffect")}` : et("equipment"));
         button.appendChild(image);
@@ -3236,10 +3257,6 @@ function renderEquipment(character) {
       if (equipCode) {
         row.className = isSelected ? "equipment-row is-interactive is-selected" : "equipment-row is-interactive";
         row.dataset.equipCode = equipCode;
-        row.addEventListener("click", () => {
-          state.selectedEquipmentCode = isSelected ? null : equipCode;
-          renderEquipment(character);
-        });
       }
       body.appendChild(row);
       if (isSelected && equipCode) {
@@ -3275,6 +3292,21 @@ function restoreRankingPosition() {
 }
 
 document.addEventListener("click", (event) => {
+  const equipClose = event.target?.closest?.("#equipment-dialog .equipment-effect-close");
+  if (equipClose) {
+    state.selectedEquipmentCode = null;
+    if (state.selectedCharacter) renderEquipment(state.selectedCharacter);
+    return;
+  }
+
+  const equipTrigger = event.target?.closest?.(
+    "#equipment-dialog .equipment-item-button[data-equip-code], #equipment-dialog tr.equipment-row[data-equip-code]"
+  );
+  if (equipTrigger && !event.target?.closest?.("a")) {
+    toggleEquipmentSelection(equipTrigger.dataset.equipCode);
+    return;
+  }
+
   const characterButton = event.target.closest(".character-button");
   if (characterButton) {
     if (Date.now() < state.suppressCharacterTapUntil) {
