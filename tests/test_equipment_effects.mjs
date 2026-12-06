@@ -214,21 +214,30 @@ function loadFrontendRuntime() {
     fetch: async () => new Response("{}", { status: 404 }),
   });
   vm.runInContext(
-    `${source}\nthis.__testApi = { state, extractEquipmentCode, equipDetailUrl, formatEquipRange, formatCatalogEquipmentEntry, renderEquipment, resolveEquipmentEffects };`,
+    `${source}\nthis.__testApi = { state, extractEquipmentCode, equipDetailUrl, formatEquipMaxValue, computeSkillPlusMaxValue, formatCatalogEquipmentEntry, renderEquipment, resolveEquipmentEffects };`,
     ctx,
   );
   return { api: ctx.__testApi, domById, doc };
 }
 
-test("equipment formatting matches Lerico Basic Effect and SKILL+ conventions", () => {
+test("equipment formatting outputs maxed Basic Effect and SKILL+5 values", () => {
   const { api } = loadFrontendRuntime();
-  assert.equal(api.formatEquipRange("HP_MUL", 0.74, 0.74), "+74.0%");
-  assert.equal(api.formatEquipRange("PRD_SPE_MUL", -0.05, -0.05), "-5.0%");
-  assert.equal(api.formatEquipRange("ALL_ATK_MUL", 1.15, 1.35), "+115 - 135%");
-  assert.equal(api.formatEquipRange("SPE_ADD", 7, 7), "+7");
-  assert.equal(api.formatEquipRange("ADD", 1.5, 2, "秒"), "+1.5 - 2秒");
-  assert.equal(api.formatEquipRange("MUL", 4, 7), "+400 - 700%");
-  assert.equal(api.formatEquipRange("MUL", 0.08, 0.12), "+8.0 - 12.0%");
+  assert.equal(api.formatEquipMaxValue("HP_MUL", 0.74, 0.74), "+74.0%");
+  assert.equal(api.formatEquipMaxValue("PRD_SPE_MUL", -0.03, -0.049), "-4.9%");
+  assert.equal(api.formatEquipMaxValue("ALL_ATK_MUL", 1.15, 1.35), "+135%");
+  assert.equal(api.formatEquipMaxValue("SPE_ADD", 7, 7), "+7");
+  assert.equal(
+    api.formatEquipMaxValue("ADD", 1.5, api.computeSkillPlusMaxValue(1.5, 2, 0.3), "秒"),
+    "+3.5秒",
+  );
+  assert.equal(
+    api.formatEquipMaxValue("MUL", 4, api.computeSkillPlusMaxValue(4, 7, 1)),
+    "+1,200%",
+  );
+  assert.equal(
+    api.formatEquipMaxValue("MUL", 0.08, api.computeSkillPlusMaxValue(0.08, 0.12, 0.016)),
+    "+20.0%",
+  );
   assert.equal(
     api.extractEquipmentCode({ image: "https://rangers.lerico.net/res/gear_icon/eq_2608_wpn_19_icon.png" }),
     "eq_2608_wpn_19",
@@ -253,8 +262,8 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   assert.equal(hoshinaWpnJa.basic.length, 3);
   assert.equal(hoshinaWpnJa.basic[0].value, "+74.0%");
   assert.equal(hoshinaWpnJa.skillPlus.length, 1);
-  assert.equal(hoshinaWpnJa.skillPlus[0].value, "+1.5 - 2秒");
-  assert.equal(hoshinaWpnJa.skillPlus[0].step, "+0.3秒/SKILL+");
+  assert.equal(hoshinaWpnJa.skillPlus[0].value, "+3.5秒");
+  assert.equal(hoshinaWpnJa.skillPlus[0].step, "SKILL+5");
 
   const hoshinaWpnTh = api.formatCatalogEquipmentEntry(
     "eq_2608_wpn_19",
@@ -309,7 +318,9 @@ test("equipment_effects.json formats Basic + SKILL+ only and renders inline on t
   assert.deepEqual(headings, ["基本効果", "スキル＋"]);
   const text = collectText(effectRow);
   assert.match(text, /\+74\.0%/);
-  assert.match(text, /\+1\.5 - 2秒/);
+  assert.match(text, /\+3\.5秒/);
+  assert.match(text, /SKILL\+5/);
+  assert.doesNotMatch(text, /1\.5 - 2/);
   assert.doesNotMatch(text, /切り替え/);
   assert.doesNotMatch(text, /クリスタル|extraction/i);
 

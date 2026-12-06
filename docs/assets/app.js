@@ -2503,6 +2503,7 @@ function createEquipmentTab(type, label, isSelected, character) {
 
 const SAFE_RANGER_UNIT_CODE = /^[A-Za-z0-9_-]{1,80}$/;
 const SAFE_EQUIP_CODE = /^eq_[a-z0-9_]{1,80}$/i;
+const EQUIP_SKILL_PLUS_MAX_LEVEL = 5;
 const EQUIP_SECOND_FALLBACK = { ja: "秒", en: "s", zh: "秒", th: "วินาที" };
 
 function extractEquipmentCode(item) {
@@ -2537,20 +2538,25 @@ function formatEquipNumericPart(applyType, val) {
   const factor = decimals ? 10 : 1;
   const pct = n * 100;
   const rounded = Math.round((pct + (pct >= 0 ? 1 : -1) * 1e-9) * factor) / factor;
-  return { absStr: Math.abs(rounded).toFixed(decimals), sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "%" };
+  const absStr = Math.abs(rounded).toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return { absStr, sign: rounded > 0 ? "+" : rounded < 0 ? "-" : "", unit: "%" };
 }
 
-function formatEquipRange(applyType, minVal, maxVal, unitOverride = "") {
-  const minPart = formatEquipNumericPart(applyType, minVal);
-  if (!minPart) return "";
-  const unit = unitOverride || minPart.unit;
-  if (minVal === maxVal || maxVal === undefined || maxVal === null) {
-    return `${minPart.sign}${minPart.absStr}${unit}`;
-  }
-  const maxPart = formatEquipNumericPart(applyType, maxVal);
-  if (!maxPart) return `${minPart.sign}${minPart.absStr}${unit}`;
-  const maxPrefix = maxPart.sign === "-" ? "-" : "";
-  return `${minPart.sign}${minPart.absStr} - ${maxPrefix}${maxPart.absStr}${unit}`;
+function formatEquipMaxValue(applyType, minVal, maxVal, unitOverride = "") {
+  const targetVal = maxVal !== undefined && maxVal !== null ? maxVal : minVal;
+  const part = formatEquipNumericPart(applyType, targetVal);
+  if (!part) return "";
+  return `${part.sign}${part.absStr}${unitOverride || part.unit}`;
+}
+
+function computeSkillPlusMaxValue(minVal, maxVal, step) {
+  const baseMax = maxVal !== undefined && maxVal !== null ? Number(maxVal) : Number(minVal);
+  const inc = Number(step || 0);
+  if (!Number.isFinite(baseMax)) return maxVal ?? minVal;
+  return Math.round((baseMax + inc * EQUIP_SKILL_PLUS_MAX_LEVEL) * 1e6) / 1e6;
 }
 
 function formatCatalogEquipmentEntry(itemCode, entry, i18n, language) {
@@ -2561,15 +2567,16 @@ function formatCatalogEquipmentEntry(itemCode, entry, i18n, language) {
   const name = (entry.n && (entry.n[langKey] || entry.n.en)) || itemCode;
   const basic = (entry.b || []).map(([reinf, minVal, maxVal]) => ({
     label: (tr.attr && tr.attr[reinf]) || reinf,
-    value: formatEquipRange(reinf, minVal, maxVal),
+    value: formatEquipMaxValue(reinf, minVal, maxVal),
   }));
   const skillPlus = (entry.s || []).map(([key, target, applyType, step, minVal, maxVal]) => {
     const label = (tr.eff && tr.eff[key]) || (tr.sp && tr.sp[key]) || key;
     const unitOverride = target === "SUB" ? sec : "";
+    const maxedVal = computeSkillPlusMaxValue(minVal, maxVal, step);
     return {
       label,
-      value: formatEquipRange(applyType, minVal, maxVal, unitOverride),
-      step: step ? `${formatEquipRange(applyType, step, step, unitOverride)}/SKILL+` : "",
+      value: formatEquipMaxValue(applyType, minVal, maxedVal, unitOverride),
+      step: step ? `SKILL+${EQUIP_SKILL_PLUS_MAX_LEVEL}` : "",
     };
   });
   return {

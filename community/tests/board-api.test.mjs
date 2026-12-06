@@ -270,6 +270,8 @@ test("full community backend CRUD, archive preservation, media upload, and owner
   assert.equal(eqStaticPayload.sourceUrl, "https://rangers.lerico.net/ja/equipment/eq_2608_wpn_19");
   assert.ok(Array.isArray(eqStaticPayload.basic) && eqStaticPayload.basic.length >= 1);
   assert.ok(Array.isArray(eqStaticPayload.skillPlus) && eqStaticPayload.skillPlus.length >= 1);
+  assert.equal(eqStaticPayload.skillPlus[0].value, "+3.5秒");
+  assert.equal(eqStaticPayload.skillPlus[0].step, "SKILL+5");
   assert.equal("switchCode" in eqStaticPayload, false);
   assert.equal("goodGearAttr" in eqStaticPayload, false);
 
