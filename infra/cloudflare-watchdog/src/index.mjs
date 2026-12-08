@@ -1,6 +1,12 @@
 // The workflow normally publishes once per hour. The watchdog checks more
 // often and pins one verified collection to each hour, while still repairing
 // stale or invalid data between those hourly baselines.
+import {
+  cancelStuckWorkflowRun,
+  partitionWorkflowRuns,
+  workflowRunsUrl,
+} from "./run-liveness.mjs";
+
 const MAX_AGE_MS = 60 * 60 * 1000;
 const MAX_FUTURE_SKEW_MS = 10 * 60 * 1000;
 const EXTERNAL_REQUEST_TIMEOUT_MS = 12_000;
@@ -15,13 +21,6 @@ const PUBLISHED_DATA_PATH = "/line-rangers-pvp/data/character_usage_health.json"
 const SERVICE_NAME = "line-rangers-pvp-watchdog";
 const SCHEDULE = "*/15 * * * *";
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const ACTIVE_WORKFLOW_STATUSES = new Set([
-  "requested",
-  "waiting",
-  "pending",
-  "queued",
-  "in_progress",
-]);
 
 
 function requiredEnvironment(env, name) {
@@ -348,7 +347,47 @@ export function inspectDataHealth(data, nowMs = Date.now()) {
         typeof comparisonPeriods[period] === "object" &&
         typeof comparisonPeriods[period]?.comparable === "boolean",
     );
-  if (!completeSample) {
+  // The source can legitimately return fewer than 200 rows. A verified partial
+  // publish is then as fresh as a complete sample: repairing it on every
+  // 15-minute tick only repeats the same short sample. It still becomes due
+  // once it is an hour old, and the hourly baseline keeps collecting when
+  // GitHub's own cron is sparse.
+  const verifiedPartial =
+    !completeSample &&
+    data?.publication_mode === "partial_after_stale" &&
+    data?.complete_target === false &&
+    data?.target_players === 200 &&
+    integerInRange(sampledPlayers, 1, 199) &&
+    Number.isInteger(schemaVersion) &&
+    schemaVersion >= MIN_SCHEMA_VERSION &&
+    referenceMode === CALENDAR_CLOSE_REFERENCE_MODE &&
+    compactHealth &&
+    data?.validated_publishable_sample === true &&
+    data?.validated_full_sample !== true &&
+    integerInRange(data?.character_slots, 1, 2000) &&
+    integerInRange(data?.unique_characters, 1, data.character_slots) &&
+    validComparison(data, updatedMs) &&
+    Number.isFinite(Number(quality?.sample_coverage)) &&
+    Number(quality.sample_coverage) > 0 &&
+    Number(quality.sample_coverage) < 100 &&
+    detailFailures === 0 &&
+    invalidRecords === 0 &&
+    Number.isFinite(collectionDuration) &&
+    collectionDuration >= 0 &&
+    collectionDuration <= MAX_COLLECTION_DURATION_SECONDS &&
+    Number.isFinite(detailDuration) &&
+    detailDuration >= 0 &&
+    detailDuration <= collectionDuration &&
+    Number.isFinite(equipmentFillRate) &&
+    equipmentFillRate > 0 &&
+    equipmentFillRate <= 100 &&
+    REQUIRED_PERIODS.every(
+      (period) =>
+        comparisonPeriods &&
+        typeof comparisonPeriods[period] === "object" &&
+        typeof comparisonPeriods[period]?.comparable === "boolean",
+    );
+  if (!completeSample && !verifiedPartial) {
     return {
       status: "invalid_data",
       updated_at: updatedAt,
@@ -428,17 +467,10 @@ async function fetchPublishedData(dataUrl, fetchImpl, nowMs, queryName) {
 }
 
 
-export async function hasActiveCollection(
-  repository,
-  token,
-  {fetchImpl = fetch} = {},
-) {
-  if (!REPOSITORY_PATTERN.test(repository)) {
-    throw new Error("Invalid repository for workflow inspection.");
-  }
+async function listCollectionRuns(repository, token, fetchImpl, status) {
   const response = await fetchWithTimeout(
     fetchImpl,
-    `https://api.github.com/repos/${repository}/actions/workflows/update-character-usage.yml/runs?branch=main&per_page=20`,
+    workflowRunsUrl(repository, "update-character-usage.yml", {status}),
     {
       headers: {
         Accept: "application/vnd.github+json",
@@ -451,9 +483,41 @@ export async function hasActiveCollection(
   if (!Array.isArray(response?.workflow_runs)) {
     throw new WatchdogReadError("invalid_github_response");
   }
-  return response.workflow_runs.some((run) =>
-    run?.head_branch === "main" && ACTIVE_WORKFLOW_STATUSES.has(run?.status)
-  );
+  return response.workflow_runs;
+}
+
+
+export async function hasActiveCollection(
+  repository,
+  token,
+  {fetchImpl = fetch, nowMs = Date.now()} = {},
+) {
+  if (!REPOSITORY_PATTERN.test(repository)) {
+    throw new Error("Invalid repository for workflow inspection.");
+  }
+  const recent = await listCollectionRuns(repository, token, fetchImpl);
+  let queued = [];
+  try {
+    queued = await listCollectionRuns(repository, token, fetchImpl, "queued");
+  } catch (error) {
+    // The recent page still decides whether a live run should suppress
+    // dispatch. Missing the queued-only page only skips cancelling a zombie
+    // that has already fallen off that page.
+    console.warn("Could not list queued collection runs.", safeReadError(error));
+  }
+  const {active, stuck} = partitionWorkflowRuns([...recent, ...queued], nowMs);
+  for (const run of stuck) {
+    const cancelled = await cancelStuckWorkflowRun(run, {
+      repository,
+      token,
+      fetchImpl,
+      userAgent: "line-rangers-pvp-cloudflare-watchdog",
+    });
+    if (!cancelled) {
+      console.warn("Stuck collection run was ignored after cancellation failed.");
+    }
+  }
+  return active.length > 0;
 }
 
 
@@ -532,10 +596,10 @@ export async function runWatchdog(
 
   const token = requiredEnvironment(env, "GITHUB_ACTIONS_TOKEN");
   try {
-    if (await hasActiveCollection(repository, token, {fetchImpl})) {
-      // Avoid building a long serialized queue during an upstream outage.
-      // The active run keeps its full retry/time allowance, and the next
-      // 15-minute event will check again if it fails.
+    if (await hasActiveCollection(repository, token, {fetchImpl, nowMs})) {
+      // A run that is actually queued or running still keeps its allowance.
+      // Runs stuck in queued, or in progress past 45 minutes, are cancelled
+      // and do not count, so one zombie cannot stop later recoveries.
       return {dispatched: false, reason: "collection_active"};
     }
   } catch (error) {

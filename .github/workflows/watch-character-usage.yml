@@ -80,32 +80,18 @@ jobs:
             --max-age-minutes 55 \
             --github-output "$GITHUB_OUTPUT"
 
+      # Fail open: an inspection problem must not disable recovery.
+      # Queued or in-progress runs older than 45 minutes are cancelled here
+      # and do not count as an active collection.
       - name: Check for an active collection
         id: active
         if: steps.freshness.outputs.due == 'true'
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
-        with:
-          script: |
-            const activeStatuses = new Set([
-              "requested", "waiting", "pending", "queued", "in_progress",
-            ]);
-            let active = false;
-            try {
-              const response = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                workflow_id: "update-character-usage.yml",
-                branch: "main",
-                per_page: 20,
-              });
-              active = response.data.workflow_runs.some(
-                (run) => activeStatuses.has(run.status),
-              );
-            } catch {
-              // Fail open: an inspection problem must not disable recovery.
-              core.warning("Could not inspect active collection; repair dispatch remains enabled.");
-            }
-            core.setOutput("active", active ? "true" : "false");
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_FILE: update-character-usage.yml
+        continue-on-error: true
+        run: node scripts/reconcile_workflow_activity.mjs
 
       - name: Trigger a repair collection
         if: >-
@@ -126,7 +112,7 @@ jobs:
         if: >-
           steps.freshness.outputs.due == 'true' &&
           steps.active.outputs.active == 'true'
-        run: echo "A collection is already queued or running; no duplicate was added."
+        run: echo "A collection is already queued or running within the last 45 minutes; no duplicate was added."
 
   reconcile-community-publication:
     runs-on: ubuntu-latest
@@ -151,28 +137,21 @@ jobs:
           python scripts/check_community_publication.py \
             --github-output "$GITHUB_OUTPUT"
 
-      - name: Dispatch guarded registry reconciliation when topics differ
+      - name: Check for an active production sync
+        id: sync_active
         if: steps.manifest.outputs.community_drift == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_FILE: sync-production-pvp.yml
+        continue-on-error: true
+        run: node scripts/reconcile_workflow_activity.mjs
+
+      - name: Dispatch guarded registry reconciliation when topics differ
+        if: steps.manifest.outputs.community_drift == 'true' && steps.sync_active.outputs.active != 'true'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
-            const activeStatuses = new Set([
-              "requested", "waiting", "pending", "queued", "in_progress",
-            ]);
-            const response = await github.rest.actions.listWorkflowRuns({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: "sync-production-pvp.yml",
-              branch: "main",
-              per_page: 20,
-            });
-            const active = response.data.workflow_runs.some((run) =>
-              activeStatuses.has(run.status),
-            );
-            if (active) {
-              core.notice("A guarded Production sync is already queued or running; no duplicate was dispatched.");
-              return;
-            }
             await github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -180,3 +159,7 @@ jobs:
               ref: "main",
             });
             core.warning("Verified monthly board registry differed from Production; dispatched the existing append-only, pinned-code sync gate.");
+
+      - name: Report existing active production sync
+        if: steps.manifest.outputs.community_drift == 'true' && steps.sync_active.outputs.active == 'true'
+        run: echo "A guarded Production sync is already queued or running within the last 45 minutes; no duplicate was dispatched."

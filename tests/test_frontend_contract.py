@@ -391,6 +391,26 @@ def test_character_modal_shows_horizontal_skill_cards_icons_effects_and_blue_han
     assert 'flex-basis: 2rem;' in mobile
 
 
+def test_delay_banner_matches_thresholds_and_uses_a_warning_color():
+    app = (ROOT / "docs/assets/app.js").read_text(encoding="utf-8")
+    css = (ROOT / "docs/assets/style.css").read_text(encoding="utf-8")
+    compat = (ROOT / "docs/assets/partial-validation-compat.js").read_text(encoding="utf-8")
+
+    assert "const DELAYED_AFTER_MS = 2 * 60 * 60 * 1000;" in app
+    assert "const STALE_AFTER_MS = 4 * 60 * 60 * 1000;" in app
+    assert 'delayed: "更新が2時間以上遅れています。' in app
+    assert 'stale: "更新が4時間以上遅れています。前回の正常データを表示中です。"' in app
+    assert "The update is over two hours late." in app
+    assert "Over four hours late." in app
+    assert "message message-error data-warning" not in app
+    assert 'banner.className = "message message-warning data-warning";' in app
+    stale_css = css.split(".freshness-stale", 1)[1].split("}", 1)[0]
+    assert "var(--warning)" in stale_css
+    assert "var(--danger)" not in stale_css
+    assert 'level === "stale"' in compat
+    assert "showPartial" in compat
+
+
 def test_saturday_pvp_reset_notice_is_fully_removed():
     index = (ROOT / "docs/index.html").read_text(encoding="utf-8")
     app = (ROOT / "docs/assets/app.js").read_text(encoding="utf-8")

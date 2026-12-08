@@ -10,14 +10,19 @@ def _read(path: str) -> str:
 
 def test_independent_watcher_avoids_duplicate_collection_but_fails_open():
     workflow = _read(".github/workflows/watch-character-usage.yml")
+    script = _read("scripts/reconcile_workflow_activity.mjs")
+    liveness = _read("infra/cloudflare-watchdog/src/run-liveness.mjs")
 
     assert "Check for an active collection" in workflow
-    assert "listWorkflowRuns" in workflow
-    for status in ("requested", "waiting", "pending", "queued", "in_progress"):
-        assert f'"{status}"' in workflow
+    assert "scripts/reconcile_workflow_activity.mjs" in workflow
     assert "active.outputs.active != 'true'" in workflow
     assert "Fail open: an inspection problem must not disable recovery." in workflow
-    assert 'core.setOutput("active", active ? "true" : "false")' in workflow
+    assert "Fail open: an inspection problem must not disable recovery." in script
+    assert 'active=${active ? "true" : "false"}' in script
+    for status in ("requested", "waiting", "pending", "queued", "in_progress"):
+        assert f'"{status}"' in liveness
+    assert "STUCK_RUN_AFTER_MS = 45 * 60 * 1000" in liveness
+    assert "force-cancel" in liveness
 
 
 def test_incident_guardian_retries_transient_failure_once_then_escalates():

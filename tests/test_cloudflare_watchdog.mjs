@@ -11,6 +11,11 @@ import {
   inspectDataHealth,
   runWatchdog,
 } from "../infra/cloudflare-watchdog/src/index.mjs";
+import {
+  cancelStuckWorkflowRun,
+  classifyWorkflowRun,
+  STUCK_RUN_AFTER_MS,
+} from "../infra/cloudflare-watchdog/src/run-liveness.mjs";
 
 
 test("watchdog cron configuration matches the advertised 15-minute recovery schedule", () => {
@@ -75,6 +80,28 @@ function healthyData(updatedAt, overrides = {}) {
     },
     ...overrides,
   };
+}
+
+
+function partialSummary(updatedAt, overrides = {}) {
+  return healthySummary(updatedAt, {
+    sampled_players: 199,
+    character_slots: 1990,
+    unique_characters: 75,
+    complete_target: false,
+    validated_full_sample: false,
+    validated_publishable_sample: true,
+    publication_mode: "partial_after_stale",
+    collection_quality: {
+      sample_coverage: 99.5,
+      equipment_fill_rate: 99.6,
+      detail_fetch_failures: 0,
+      invalid_player_records: 0,
+      collection_duration_seconds: 17.18,
+      detail_fetch_duration_seconds: 16.44,
+    },
+    ...overrides,
+  });
 }
 
 
@@ -186,7 +213,7 @@ test("hourly baseline forces a collection even when current data is fresh", asyn
   const result = await runWatchdog(ENV, { fetchImpl, nowMs: NOW });
 
   assert.deepEqual(result, { dispatched: true, reason: "hourly_baseline" });
-  assert.deepEqual(JSON.parse(calls[2].options.body), {
+  assert.deepEqual(JSON.parse(calls[3].options.body), {
     ref: "main",
     inputs: { force_collection: "true" },
   });
@@ -216,8 +243,8 @@ test("JST calendar close forces a verified baseline collection", async () => {
   const result = await runWatchdog(ENV, { fetchImpl, nowMs: closeWindow });
 
   assert.deepEqual(result, { dispatched: true, reason: "calendar_anchor" });
-  assert.equal(calls.length, 3);
-  assert.deepEqual(JSON.parse(calls[2].options.body), {
+  assert.equal(calls.length, 4);
+  assert.deepEqual(JSON.parse(calls[3].options.body), {
     ref: "main",
     inputs: { force_collection: "true" },
   });
@@ -244,11 +271,11 @@ test("stale data dispatches the guarded collection workflow", async () => {
     dispatched: true,
     reason: "stale",
   });
-  assert.equal(calls.length, 3);
-  assert.match(calls[2].url, /update-character-usage\.yml\/dispatches$/);
-  assert.equal(calls[2].options.method, "POST");
+  assert.equal(calls.length, 4);
+  assert.match(calls[3].url, /update-character-usage\.yml\/dispatches$/);
+  assert.equal(calls[3].options.method, "POST");
   assert.equal(
-    calls[2].options.headers.Authorization,
+    calls[3].options.headers.Authorization,
     "Bearer test-token",
   );
 });
@@ -286,7 +313,7 @@ test("an active collection suppresses duplicate repair dispatches", async () => 
   calls.length = 0;
   const result = await runWatchdog(ENV, {fetchImpl, nowMs: NOW});
   assert.deepEqual(result, {dispatched: false, reason: "collection_active"});
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 
@@ -410,7 +437,7 @@ test("fresh but incomplete data triggers repair", async () => {
   const result = await runWatchdog(ENV, { fetchImpl, nowMs: NOW });
 
   assert.deepEqual(result, { dispatched: true, reason: "invalid_data" });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });
 
 
@@ -502,7 +529,7 @@ test("invalid data forces repair outside hourly and closing windows", async () =
     },
   });
   assert.deepEqual(result, {dispatched: true, reason: "invalid_data"});
-  assert.equal(JSON.parse(calls[2].options.body).inputs.force_collection, "true");
+  assert.equal(JSON.parse(calls[3].options.body).inputs.force_collection, "true");
 });
 
 
@@ -574,4 +601,210 @@ test("source-stale data requests a repair even when the collection is recent", (
   const health = inspectDataHealth(data, now);
   assert.equal(health.status, "source_stale");
   assert.equal(dataNeedsCollection(data, now), true);
+});
+
+
+test("a fresh verified partial sample does not request another collection", async () => {
+  const nowMs = Date.parse("2026-08-27T04:20:00Z");
+  const summary = partialSummary("2026-08-27T04:10:00Z");
+  assert.equal(inspectDataHealth(summary, nowMs).status, "ok");
+  const calls = [];
+  const result = await runWatchdog(ENV, {
+    nowMs,
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return new Response(JSON.stringify(summary), {status: 200});
+    },
+  });
+  assert.deepEqual(result, {dispatched: false, reason: "fresh"});
+  assert.equal(calls.length, 1);
+});
+
+
+test("the hourly baseline still collects a fresh partial sample", async () => {
+  const summary = partialSummary("2026-08-27T03:50:00Z");
+  const calls = [];
+  const result = await runWatchdog(ENV, {
+    nowMs: NOW,
+    fetchImpl: async (url, options = {}) => {
+      calls.push({url, options});
+      if (url.startsWith(ENV.DATA_URL)) return new Response(JSON.stringify(summary), {status: 200});
+      if (url.includes("/runs?")) return workflowRuns();
+      return new Response(null, {status: 204});
+    },
+  });
+  assert.deepEqual(result, {dispatched: true, reason: "hourly_baseline"});
+  assert.equal(JSON.parse(calls[3].options.body).inputs.force_collection, "true");
+});
+
+
+test("a verified partial sample older than an hour requests repair", async () => {
+  const nowMs = Date.parse("2026-08-27T04:20:00Z");
+  const summary = partialSummary("2026-08-27T03:10:00Z");
+  assert.equal(inspectDataHealth(summary, nowMs).status, "stale");
+  const result = await runWatchdog(ENV, {
+    nowMs,
+    fetchImpl: async (url) => {
+      if (url.startsWith(ENV.DATA_URL)) return new Response(JSON.stringify(summary), {status: 200});
+      if (url.includes("/runs?")) return workflowRuns();
+      return new Response(null, {status: 204});
+    },
+  });
+  assert.deepEqual(result, {dispatched: true, reason: "stale"});
+});
+
+
+test("an unverified short sample is still invalid", () => {
+  const summary = partialSummary("2026-08-27T04:10:00Z", {
+    validated_publishable_sample: false,
+  });
+  assert.equal(inspectDataHealth(summary, Date.parse("2026-08-27T04:20:00Z")).status, "invalid_data");
+});
+
+
+test("the committed health summary is not treated as invalid while it is fresh", () => {
+  const summary = JSON.parse(readFileSync(
+    new URL("../docs/data/character_usage_health.json", import.meta.url),
+    "utf8",
+  ));
+  const updated = Date.parse(summary.updated_at);
+  const fresh = inspectDataHealth(summary, updated + 10 * 60_000);
+  const aged = inspectDataHealth(summary, updated + 61 * 60_000);
+  assert.notEqual(fresh.status, "invalid_data");
+  assert.notEqual(fresh.status, "unreadable");
+  if (summary.source_freshness?.stale === true || summary.comparison?.source_stale === true) {
+    assert.equal(fresh.status, "source_stale");
+  } else {
+    assert.equal(fresh.status, "ok");
+    assert.equal(aged.status, "stale");
+    assert.equal(dataNeedsCollection(summary, updated + 10 * 60_000), false);
+    assert.equal(dataNeedsCollection(summary, updated + 61 * 60_000), true);
+  }
+});
+
+
+test("queued and in-progress runs older than 45 minutes are stuck", () => {
+  const nowMs = Date.parse("2026-12-08T05:00:00Z");
+  const recent = new Date(nowMs - 10 * 60_000).toISOString();
+  const old = new Date(nowMs - STUCK_RUN_AFTER_MS - 60_000).toISOString();
+  assert.equal(classifyWorkflowRun({
+    head_branch: "main", status: "queued", created_at: recent,
+  }, nowMs), "active");
+  assert.equal(classifyWorkflowRun({
+    head_branch: "main", status: "queued", created_at: old,
+  }, nowMs), "stuck");
+  assert.equal(classifyWorkflowRun({
+    head_branch: "main", status: "in_progress", run_started_at: recent, created_at: old,
+  }, nowMs), "active");
+  assert.equal(classifyWorkflowRun({
+    head_branch: "main", status: "in_progress", run_started_at: old, created_at: old,
+  }, nowMs), "stuck");
+  assert.equal(classifyWorkflowRun({
+    head_branch: "main", status: "in_progress",
+  }, nowMs), "active");
+  assert.equal(classifyWorkflowRun({
+    head_branch: "feature", status: "queued", created_at: old,
+  }, nowMs), "ignore");
+});
+
+
+test("a queued run older than 45 minutes is cancelled and does not block repair", async () => {
+  const nowMs = Date.parse("2026-08-27T04:20:00Z");
+  const created = new Date(nowMs - STUCK_RUN_AFTER_MS - 60_000).toISOString();
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({url, options});
+    if (url.startsWith(ENV.DATA_URL)) {
+      return new Response(JSON.stringify(healthyData("2026-08-27T02:00:00Z")), {status: 200});
+    }
+    if (url.includes("/runs?")) {
+      return workflowRuns([{
+        id: 47899825158,
+        head_branch: "main",
+        status: "queued",
+        created_at: created,
+        run_started_at: created,
+      }]);
+    }
+    if (url.endsWith("/cancel")) return new Response(null, {status: 202});
+    if (url.includes("/dispatches")) return new Response(null, {status: 204});
+    throw new Error(`unexpected ${url}`);
+  };
+  const result = await runWatchdog(ENV, {fetchImpl, nowMs});
+  assert.deepEqual(result, {dispatched: true, reason: "stale"});
+  const cancel = calls.find((call) => call.url.endsWith("/47899825158/cancel"));
+  assert.equal(cancel.options.redirect, "manual");
+  assert.equal(calls.some((call) => call.url.endsWith("/force-cancel")), false);
+});
+
+
+test("failed cancellation still allows a repair dispatch", async () => {
+  const nowMs = Date.parse("2026-08-27T04:20:00Z");
+  const created = new Date(nowMs - 3 * 60 * 60_000).toISOString();
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push(url);
+    if (url.startsWith(ENV.DATA_URL)) {
+      return new Response(JSON.stringify(healthyData("2026-08-27T02:00:00Z")), {status: 200});
+    }
+    if (url.includes("/runs?")) {
+      return workflowRuns([{
+        id: 55,
+        head_branch: "main",
+        status: "queued",
+        created_at: created,
+      }]);
+    }
+    if (url.endsWith("/cancel")) return new Response(null, {status: 302, headers: {Location: "https://untrusted.invalid/steal"}});
+    if (url.endsWith("/force-cancel")) return new Response(null, {status: 403});
+    if (url.includes("/dispatches")) return new Response(null, {status: 204});
+    throw new Error(`unexpected ${url}`);
+  };
+  const result = await runWatchdog(ENV, {fetchImpl, nowMs});
+  assert.deepEqual(result, {dispatched: true, reason: "stale"});
+  assert.equal(calls.some((url) => url.includes("untrusted.invalid")), false);
+  assert.equal(calls.some((url) => url.endsWith("/55/force-cancel")), true);
+});
+
+
+test("a recently queued run still suppresses a duplicate dispatch", async () => {
+  const nowMs = Date.parse("2026-08-27T04:20:00Z");
+  const created = new Date(nowMs - 10 * 60_000).toISOString();
+  const result = await runWatchdog(ENV, {
+    nowMs,
+    fetchImpl: async (url) => {
+      if (url.startsWith(ENV.DATA_URL)) {
+        return new Response(JSON.stringify(healthyData("2026-08-27T02:00:00Z")), {status: 200});
+      }
+      if (url.includes("/runs?")) {
+        return workflowRuns([{
+          id: 7,
+          head_branch: "main",
+          status: "queued",
+          created_at: created,
+        }]);
+      }
+      throw new Error(`unexpected ${url}`);
+    },
+  });
+  assert.deepEqual(result, {dispatched: false, reason: "collection_active"});
+});
+
+
+test("cancel requests do not follow redirects", async () => {
+  const calls = [];
+  const cancelled = await cancelStuckWorkflowRun(
+    {id: 9, head_branch: "main", status: "queued"},
+    {
+      repository: ENV.GITHUB_REPOSITORY,
+      token: "test-token",
+      fetchImpl: async (url, options) => {
+        calls.push({url, redirect: options.redirect});
+        return new Response(null, {status: 302, headers: {Location: "https://untrusted.invalid/"}});
+      },
+    },
+  );
+  assert.equal(cancelled, false);
+  assert.deepEqual(calls.map((call) => call.redirect), ["manual", "manual"]);
+  assert.equal(calls.some((call) => call.url.includes("untrusted.invalid")), false);
 });
