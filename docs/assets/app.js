@@ -287,8 +287,8 @@ const STATUS_TEXT = {
     healthy: "正常更新",
     partial: "一部更新・再取得中",
     partialMessage: "200人に満たないため、取得できた人数で一時更新しています。監視処理が完全取得を再試行します。",
-    delayed: "更新が少し遅れています。監視処理が再集\u2060計を試みます。",
-    stale: "更新が2時間以上遅れています。前回の正常データを表示中です。",
+    delayed: "更新が2時間以上遅れています。監視処理が再集\u2060計を試みます。",
+    stale: "更新が4時間以上遅れています。前回の正常データを表示中です。",
     sourceStale: "取得元のPvPデータが長時間更新されていません。比較値は正常な履歴が確認できる期間のみ表示します。",
     sourceStaleBadge: "取得元更新待ち",
     refresh: "今すぐ再読込",
@@ -315,8 +315,8 @@ const STATUS_TEXT = {
     healthy: "Up to date",
     partial: "Partial update · retrying",
     partialMessage: "A verified partial sample is shown while the watchdog retries all 200 players.",
-    delayed: "The update is delayed. The watchdog will retry collection.",
-    stale: "Over two hours late. Showing the last verified dataset.",
+    delayed: "The update is over two hours late. The watchdog will retry collection.",
+    stale: "Over four hours late. Showing the last verified dataset.",
     sourceStale: "The source PvP data has not changed for an extended period. Comparisons appear only when a verified baseline exists.",
     sourceStaleBadge: "Source update pending",
     refresh: "Refresh now",
@@ -343,8 +343,8 @@ const STATUS_TEXT = {
     healthy: "更新正常",
     partial: "部分更新・重試中",
     partialMessage: "目前顯示已驗證的實際人數，監控程序會繼續重試取得 200 人。",
-    delayed: "更新稍有延遲，監控程序將嘗試重新收集。",
-    stale: "更新已延遲超過2小時，目前顯示上次驗證成功的資料。",
+    delayed: "更新已延遲超過2小時，監控程序將嘗試重新收集。",
+    stale: "更新已延遲超過4小時，目前顯示上次驗證成功的資料。",
     sourceStale: "來源 PvP 資料長時間未更新。只有存在已驗證的基準資料時才顯示比較值。",
     sourceStaleBadge: "等待來源更新",
     refresh: "立即重新載入",
@@ -370,8 +370,8 @@ const STATUS_TEXT = {
     healthy: "อัปเดตปกติ",
     partial: "อัปเดตบางส่วน・กำลังลองใหม่",
     partialMessage: "กำลังแสดงจำนวนที่ตรวจสอบแล้ว และระบบจะลองเก็บให้ครบ 200 คนต่อไป",
-    delayed: "การอัปเดตล่าช้า ระบบตรวจสอบจะลองรวบรวมใหม่",
-    stale: "ล่าช้าเกิน 2 ชั่วโมง กำลังแสดงข้อมูลล่าสุดที่ผ่านการตรวจสอบ",
+    delayed: "การอัปเดตล่าช้าเกิน 2 ชั่วโมง ระบบตรวจสอบจะลองรวบรวมใหม่",
+    stale: "ล่าช้าเกิน 4 ชั่วโมง กำลังแสดงข้อมูลล่าสุดที่ผ่านการตรวจสอบ",
     sourceStale: "ข้อมูล PvP ต้นทางไม่ได้อัปเดตเป็นเวลานาน จะแสดงค่าการเปรียบเทียบเฉพาะช่วงที่มีข้อมูลฐานซึ่งตรวจสอบแล้ว",
     sourceStaleBadge: "รอแหล่งข้อมูลอัปเดต",
     refresh: "โหลดใหม่ตอนนี้",
@@ -397,8 +397,8 @@ const STATUS_TEXT = {
     healthy: "Pembaruan normal",
     partial: "Pembaruan sebagian · mencoba lagi",
     partialMessage: "Jumlah terverifikasi ditampilkan sementara sistem terus mencoba memperoleh 200 pemain.",
-    delayed: "Pembaruan terlambat. Pengawas akan mencoba mengumpulkan ulang.",
-    stale: "Terlambat lebih dari 2 jam. Menampilkan data terverifikasi terakhir.",
+    delayed: "Pembaruan terlambat lebih dari 2 jam. Pengawas akan mencoba mengumpulkan ulang.",
+    stale: "Terlambat lebih dari 4 jam. Menampilkan data terverifikasi terakhir.",
     refresh: "Muat ulang",
     refreshing: "Memuat ulang…",
     refreshError:
@@ -421,8 +421,8 @@ const STATUS_TEXT = {
     healthy: "Cập nhật bình thường",
     partial: "Cập nhật một phần · đang thử lại",
     partialMessage: "Đang hiển thị số người đã xác minh trong khi hệ thống tiếp tục thử đủ 200 người.",
-    delayed: "Cập nhật bị chậm. Trình giám sát sẽ thử thu thập lại.",
-    stale: "Chậm hơn 2 giờ. Đang hiển thị dữ liệu đã xác minh gần nhất.",
+    delayed: "Cập nhật chậm hơn 2 giờ. Trình giám sát sẽ thử thu thập lại.",
+    stale: "Chậm hơn 4 giờ. Đang hiển thị dữ liệu đã xác minh gần nhất.",
     refresh: "Tải lại ngay",
     refreshing: "Đang tải lại…",
     refreshError:
@@ -445,8 +445,8 @@ const STATUS_TEXT = {
     healthy: "정상 업데이트",
     partial: "일부 업데이트・재시도 중",
     partialMessage: "확인된 실제 인원을 표시하며 감시 시스템이 200명 전체 수집을 계속 시도합니다.",
-    delayed: "업데이트가 지연되었습니다. 감시 작업이 재집계를 시도합니다.",
-    stale: "2시간 이상 지연되어 마지막 정상 데이터를 표시하고 있습니다.",
+    delayed: "업데이트가 2시간 이상 지연되었습니다. 감시 작업이 재집계를 시도합니다.",
+    stale: "4시간 이상 지연되어 마지막 정상 데이터를 표시하고 있습니다.",
     refresh: "지금 새로고침",
     refreshing: "새로고침 중…",
     refreshError:
@@ -1311,10 +1311,7 @@ function updateFreshnessWarning() {
   const banner = ensureDataWarning();
   const message = banner.querySelector(".data-warning-text");
   const refresh = banner.querySelector(".data-refresh-button");
-  banner.className =
-    level === "stale"
-      ? "message message-error data-warning"
-      : "message message-warning data-warning";
+  banner.className = "message message-warning data-warning";
   message.textContent = state.lastLoadError
     ? st("refreshError")
     : st(level === "partial" ? "partialMessage" : level);

@@ -130,30 +130,42 @@ def test_fresh_but_incomplete_data_is_due(tmp_path):
     assert result.reason == "invalid_quality"
 
 
-def test_verified_partial_data_is_visible_but_keeps_recovery_due(tmp_path):
-    now = datetime(2026, 8, 27, 3, 0, tzinfo=timezone.utc)
-    path = tmp_path / "ranking.json"
+def _write_verified_partial(path, now, age_minutes):
     data = valid_data(sampled_players=199)
-    data["updated_at"] = (now - timedelta(minutes=5)).isoformat()
+    updated = now - timedelta(minutes=age_minutes)
+    data["updated_at"] = updated.isoformat()
     data["collection_quality"]["collection_started_at"] = (
-        now - timedelta(minutes=6)
+        updated - timedelta(minutes=1)
     ).isoformat()
     data["target_players"] = 200
     data["complete_target"] = False
     data["publication_mode"] = PARTIAL_PUBLICATION_MODE
     data["partial_fallback"] = {
         "trigger_after_minutes": PARTIAL_FALLBACK_AFTER_MINUTES,
-        "last_complete_updated_at": (now - timedelta(hours=4)).isoformat(),
+        "last_complete_updated_at": (updated - timedelta(hours=4)).isoformat(),
         "missing_players": 1,
     }
     data["collection_quality"]["sample_coverage"] = 99.5
     path.write_text(json.dumps(data), encoding="utf-8")
 
-    result = check_freshness(path, 50, now=now)
 
-    assert result.due is True
-    assert result.reason == "partial_sample"
-    assert result.age_minutes == 5
+def test_fresh_verified_partial_waits_until_it_is_stale(tmp_path):
+    now = datetime(2026, 8, 27, 3, 0, tzinfo=timezone.utc)
+    path = tmp_path / "ranking.json"
+    _write_verified_partial(path, now, 5)
+
+    fresh = check_freshness(path, 50, now=now)
+
+    assert fresh.due is False
+    assert fresh.reason == "fresh_partial"
+    assert fresh.age_minutes == 5
+
+    _write_verified_partial(path, now, 50)
+    stale = check_freshness(path, 50, now=now)
+
+    assert stale.due is True
+    assert stale.reason == "stale"
+    assert stale.age_minutes == 50
 
 
 def test_fresh_data_with_impossible_collection_timing_is_due(tmp_path):

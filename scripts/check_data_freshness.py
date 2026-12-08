@@ -163,9 +163,13 @@ def check_freshness(
             age_minutes = (current_time - updated_at).total_seconds() / 60
             if age_minutes < -10:
                 return Freshness(True, age_minutes, "future_timestamp")
-            # A partial publication is safe to display but must never stop
-            # repair attempts seeking the full 200-player sample.
-            return Freshness(True, max(0.0, age_minutes), "partial_sample")
+            # A verified partial sample is safe to display. Requesting another
+            # collection on every watchdog pass cannot invent the missing rows
+            # while the source itself returns fewer than 200 players, and it
+            # crowds out the hourly schedule. Collect again once it is stale.
+            if age_minutes >= max_age_minutes:
+                return Freshness(True, age_minutes, "stale")
+            return Freshness(False, max(0.0, age_minutes), "fresh_partial")
     except (OSError, TypeError, ValueError, OverflowError, RecursionError):
         return Freshness(True, None, "missing_or_invalid_data")
 

@@ -15,13 +15,18 @@
     const hasState = typeof state !== "undefined" && state && typeof state === "object";
     const isPartial = hasState && state.data?.publication_mode === "partial_after_stale";
     const freshness = document.querySelector("#summary-freshness");
+    const level = typeof getFreshnessLevel === "function" ? getFreshnessLevel() : "healthy";
+    // Blue is only for a recent partial publish. Delayed (2h) and stale (4h)
+    // data keep the warning color and the delay banner.
+    const aged = level === "delayed" || level === "stale";
+    const showPartial = Boolean(isPartial) && !aged;
 
     if (freshness) {
-      freshness.classList.toggle("freshness-partial", Boolean(isPartial));
-      if (isPartial) freshness.classList.remove("freshness-delayed");
+      freshness.classList.toggle("freshness-partial", showPartial);
+      if (showPartial) freshness.classList.remove("freshness-delayed");
     }
 
-    if (isPartial && state.lastLoadError !== true) {
+    if (showPartial && state.lastLoadError !== true) {
       const warning = document.querySelector("#data-warning");
       if (warning) warning.hidden = true;
     }
