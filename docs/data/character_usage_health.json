@@ -1,31 +1,31 @@
 {
   "health_schema_version": 1,
   "source_schema_version": 11,
-  "updated_at": "2026-12-18T15:01:36.552590+00:00",
+  "updated_at": "2026-12-18T15:50:40.597345+00:00",
   "target_players": 200,
   "sampled_players": 198,
   "character_slots": 1973,
-  "unique_characters": 83,
+  "unique_characters": 81,
   "complete_target": false,
   "publication_mode": "partial_after_stale",
   "validated_full_sample": false,
   "validated_publishable_sample": true,
   "collection_quality": {
     "sample_coverage": 99.0,
-    "equipment_fill_rate": 99.3,
+    "equipment_fill_rate": 99.2,
     "detail_fetch_failures": 0,
     "invalid_player_records": 0,
-    "collection_duration_seconds": 21.9,
-    "detail_fetch_duration_seconds": 21.39
+    "collection_duration_seconds": 24.06,
+    "detail_fetch_duration_seconds": 23.38
   },
   "comparison": {
     "reference_mode": "jst_calendar_close_v1",
     "calendar_date": "2026-12-19",
     "periods": {
       "hour": {
-        "comparable": false,
-        "updated_at": null,
-        "calendar_date": null
+        "comparable": true,
+        "updated_at": "2026-12-18T15:01:36.552590+00:00",
+        "calendar_date": "2026-12-19"
       },
       "day": {
         "comparable": false,
@@ -50,14 +50,14 @@
     "unchanged_minutes": 0.0
   },
   "character_metadata": {
-    "source_names": 83,
+    "source_names": 81,
     "preserved_names": 0,
     "pending_names": 0,
     "translation_fetch_failed": false
   },
   "character_assets": {
-    "characters": 83,
-    "cached_images": 83,
+    "characters": 81,
+    "cached_images": 81,
     "pending_images": 0,
     "downloaded_images": 0,
     "refresh_attempted": 8,
