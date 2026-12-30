@@ -1,7 +1,7 @@
 {
   "health_schema_version": 1,
   "source_schema_version": 11,
-  "updated_at": "2026-12-30T08:00:22.661042+00:00",
+  "updated_at": "2026-12-30T09:01:32.191564+00:00",
   "target_players": 200,
   "sampled_players": 194,
   "character_slots": 1921,
@@ -15,17 +15,17 @@
     "equipment_fill_rate": 99.2,
     "detail_fetch_failures": 0,
     "invalid_player_records": 0,
-    "collection_duration_seconds": 18.21,
-    "detail_fetch_duration_seconds": 17.76
+    "collection_duration_seconds": 17.35,
+    "detail_fetch_duration_seconds": 16.81
   },
   "comparison": {
     "reference_mode": "jst_calendar_close_v1",
     "calendar_date": "2026-12-30",
     "periods": {
       "hour": {
-        "comparable": true,
-        "updated_at": "2026-12-30T07:01:35.837150+00:00",
-        "calendar_date": "2026-12-30"
+        "comparable": false,
+        "updated_at": null,
+        "calendar_date": null
       },
       "day": {
         "comparable": true,
@@ -45,9 +45,9 @@
     }
   },
   "source_freshness": {
-    "stale": false,
-    "unchanged_since": null,
-    "unchanged_minutes": 0.0
+    "stale": true,
+    "unchanged_since": "2026-12-30T05:01:38.350854+00:00",
+    "unchanged_minutes": 239.9
   },
   "character_metadata": {
     "source_names": 84,
